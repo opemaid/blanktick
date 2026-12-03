@@ -1,5 +1,6 @@
 package com.blanktick.desktop.ui
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.layout.Arrangement
@@ -215,7 +216,7 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
         shape = shape,
         border = BorderStroke(1.dp, if (selected) c.kelp else c.surfaceSunk),
         modifier = Modifier.hoverable(source).interactive(shape, onClick = onClick)
-    ) {
+    ) { DisableSelection {
         Text(
             label,
             style = MaterialTheme.typography.bodyMedium,
@@ -223,5 +224,5 @@ private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
             color = if (selected) c.ink else c.inkMuted,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
         )
-    }
+    }}
 }

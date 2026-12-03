@@ -1,5 +1,6 @@
 package com.blanktick.desktop.ui
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -217,7 +218,7 @@ private fun StatTile(
             .hoverable(source)
             .interactive(shape, onClick = onClick)
             .blanktickElevation(BlanktickTokens.Elevation.rest, shape)
-    ) {
+    ) { DisableSelection {
         Column(
             Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(BlanktickTokens.Space.s1)
@@ -234,7 +235,7 @@ private fun StatTile(
                 color = c.inkMuted
             )
         }
-    }
+    }}
 }
 
 @Composable

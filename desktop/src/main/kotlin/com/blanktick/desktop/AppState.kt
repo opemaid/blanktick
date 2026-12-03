@@ -127,7 +127,7 @@ data class PhotoScanState(
  * scan, exactly as they do on Android. Keeping that wiring in one place is what
  * stops the score and the screens disagreeing about what was measured.
  */
-class AppState(private val scope: CoroutineScope) {
+class AppState(private val scope: CoroutineScope) : com.blanktick.desktop.ui.FixActions {
 
     private val scanner = BlanktickScanner()
 
@@ -229,7 +229,18 @@ class AppState(private val scope: CoroutineScope) {
     fun setPolicyFilter(filter: PolicyFilter) { _policyFilter.value = filter }
 
     /** Dev-only (`--preview`): force a completed scan so the dashboard renders without one. */
-    internal fun seedPreview(complete: ScanUiState.Complete) { _scan.value = complete }
+    internal fun seedPreview(complete: ScanUiState.Complete) {
+        _scan.value = complete
+        previewData = true
+    }
+
+    /**
+     * Set when the dashboard shows sample findings. Fixes are then refused: the
+     * findings are invented, so a fix aimed at one would change the real machine
+     * on the strength of fake evidence. Found the hard way — a click in the
+     * preview launched a real DNS fix (it changed nothing, but it ran).
+     */
+    private var previewData = false
 
     /**
      * Dev-only (`--preview`): set the initial theme in memory, without writing to
@@ -283,6 +294,82 @@ class AppState(private val scope: CoroutineScope) {
         CollectionReport.notes(d)
 
     // ----------------------------------------------------------------- scan
+
+    // ---------------------------------------------------------------- fixes
+
+    private val _fixStates = MutableStateFlow<Map<String, com.blanktick.desktop.ui.FixUiState>>(emptyMap())
+    override val fixStates: StateFlow<Map<String, com.blanktick.desktop.ui.FixUiState>> = _fixStates.asStateFlow()
+
+    private val _fixLogVersion = MutableStateFlow(0)
+    override val fixLogVersion: StateFlow<Int> = _fixLogVersion.asStateFlow()
+
+    override fun fixesFor(f: com.blanktick.core.model.Finding) =
+        com.blanktick.desktop.remediate.Remediator.fixesFor(f)
+
+    /**
+     * Applies a fix the user chose, then rescans so the dashboard shows whether
+     * the finding is actually gone. The fix reporting success is not the proof;
+     * the next scan not seeing the problem is.
+     */
+    override fun applyFix(f: com.blanktick.core.model.Finding, fix: com.blanktick.desktop.remediate.Fix) {
+        val key = f.key
+        if (_fixStates.value[key] is com.blanktick.desktop.ui.FixUiState.Running) return
+        if (previewData) {
+            val refused = com.blanktick.desktop.remediate.FixResult(
+                com.blanktick.desktop.remediate.FixStatus.REFUSED,
+                "This is the preview with sample findings, so no fix runs here. Run a real scan to fix things.",
+                fix.id, com.blanktick.desktop.remediate.Target.of(f)
+            )
+            _fixStates.update { it + (key to com.blanktick.desktop.ui.FixUiState.Done(refused)) }
+            return
+        }
+        _fixStates.update { it + (key to com.blanktick.desktop.ui.FixUiState.Running(fix.id)) }
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                com.blanktick.desktop.remediate.Remediator.apply(
+                    fix, com.blanktick.desktop.remediate.Target.of(f),
+                    com.blanktick.desktop.remediate.Actor.USER, _settings.value
+                )
+            }
+            _fixStates.update { it + (key to com.blanktick.desktop.ui.FixUiState.Done(r)) }
+            _fixLogVersion.update { it + 1 }
+            if (r.changedSomething) runScan()
+        }
+    }
+
+    private val _assistantPrompt = MutableStateFlow<String?>(null)
+
+    /** A prompt about one finding, waiting on the assistant screen to be copied. */
+    val assistantPrompt: StateFlow<String?> = _assistantPrompt.asStateFlow()
+
+    override fun askAssistant(prompt: String) {
+        _assistantPrompt.value = prompt
+        show(Screen.ASSISTANT)
+    }
+
+    fun clearAssistantPrompt() { _assistantPrompt.value = null }
+
+    private val _undoing = MutableStateFlow<Set<String>>(emptySet())
+    override val undoing: StateFlow<Set<String>> = _undoing.asStateFlow()
+
+    override fun undoFix(entryId: String) {
+        // A second click while the first undo is still waiting on UAC used to
+        // start a second undo. Ignored now; Remediator also serialises, so even
+        // two windows cannot both undo one fix.
+        if (entryId in _undoing.value) return
+        _undoing.update { it + entryId }
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                com.blanktick.desktop.remediate.Remediator.undo(
+                    entryId, com.blanktick.desktop.remediate.Actor.USER, _settings.value
+                )
+            }
+            r.target?.let { t -> _fixStates.update { it + (t.key to com.blanktick.desktop.ui.FixUiState.Done(r)) } }
+            _undoing.update { it - entryId }
+            _fixLogVersion.update { it + 1 }
+            if (r.changedSomething) runScan()
+        }
+    }
 
     fun runScan() {
         scope.launch {

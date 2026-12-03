@@ -2,9 +2,9 @@
   "manifest_version": "0.2",
   "name": "blanktick",
   "display_name": "Blanktick",
-  "version": "0.1.3",
-  "description": "Ask Claude how secure this PC is, and get answers read off the machine. Read-only and offline.",
-  "long_description": "Blanktick is an offline security-posture scanner for Windows. This extension runs it as a local MCP server over stdio: no socket is opened and nothing on the machine is changed. Every tool is a question; Claude recommends, you decide and act. Results report what could not be checked as well as what passed, so 'could not look' is never rounded to 'fine'. Scan history (history/search/changes) is off until you set keepHistory=true in %APPDATA%\\Blanktick\\settings.conf.",
+  "version": "0.2.0",
+  "description": "Ask Claude how secure this PC is, get answers read off the machine, and fix what it finds with your permission. Offline.",
+  "long_description": "Blanktick is an offline security scanner and fixer for Windows. This extension runs it as a local MCP server over stdio: no socket is opened. Eleven tools are questions (scan, raw facts, coverage, history, the fixes available, a fix preview with its exact script, the fix log). Two change the machine, apply a fix and undo a fix, and they refuse unless you turn on 'Let AI assistants apply fixes' in Blanktick's Settings, which is off by default. Fixes come only from Blanktick's reviewed catalog; ones that need administrator rights still show the Windows prompt; every change is logged with what it replaced and can be undone. Results report what could not be checked as well as what passed, so 'could not look' is never rounded to 'fine'. Scan history is off until you turn it on in Settings.",
   "author": {
     "name": "Blanktick",
     "url": "https://blanktick.org"
@@ -59,6 +59,26 @@
     {
       "name": "blanktick_netlog",
       "description": "Review a Wireshark capture the user exported (CSV). Captures nothing."
+    },
+    {
+      "name": "blanktick_fixes",
+      "description": "The fixes available for the current findings: automatic or guided, admin or not, undoable or not."
+    },
+    {
+      "name": "blanktick_fix_preview",
+      "description": "Exactly what one fix would change, with its side effects and full script. Runs nothing."
+    },
+    {
+      "name": "blanktick_fix_apply",
+      "description": "Apply one fix. Changes the PC; refuses unless the user allowed AI fixes in Settings."
+    },
+    {
+      "name": "blanktick_fix_undo",
+      "description": "Revert a fix from the log. Changes the PC; same permission rule."
+    },
+    {
+      "name": "blanktick_fix_log",
+      "description": "Every fix applied on this PC, by the user or an assistant, with undo status."
     }
   ],
   "keywords": [
@@ -66,7 +86,7 @@
     "posture",
     "windows",
     "offline",
-    "read-only"
+    "remediation"
   ],
   "license": "AGPL-3.0-only",
   "compatibility": {

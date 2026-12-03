@@ -1,5 +1,6 @@
 package com.blanktick.desktop.ui
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,7 +63,7 @@ fun LinkScreen(state: AppState) {
             color = c.inkMuted
         )
 
-        OutlinedTextField(
+        DisableSelection { OutlinedTextField(
             value = input,
             onValueChange = { input = it; state.checkLink(it) },
             label = { Text("Link") },
@@ -71,7 +72,7 @@ fun LinkScreen(state: AppState) {
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { state.checkLink(input) })
-        )
+        ) }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PrimaryButton("Check", enabled = input.isNotBlank()) { state.checkLink(input) }
@@ -190,14 +191,14 @@ fun PasswordScreen(state: AppState) {
             )
         }
 
-        OutlinedTextField(
+        DisableSelection { OutlinedTextField(
             value = label,
             onValueChange = { label = it },
             label = { Text("What is it for? (optional, stays on this screen)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
+        ) }
+        DisableSelection { OutlinedTextField(
             value = password,
             onValueChange = { password = it },
             label = { Text("Password") },
@@ -210,7 +211,7 @@ fun PasswordScreen(state: AppState) {
                 password = ""
                 label = ""
             })
-        )
+        ) }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PrimaryButton("Check it", enabled = password.isNotEmpty()) {

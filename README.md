@@ -10,8 +10,8 @@ It finds where bad AI can get into your PC, and lets your own AI agent help you 
 
 <p align="center"><b>Install on Windows:</b>
 <a href="https://apps.microsoft.com/detail/9MW3G5H3RF3M">Microsoft Store</a> (signed by Microsoft) ·
-<a href="https://dl.blanktick.org/Blanktick-0.1.3-win-x64.msi">.msi installer</a> ·
-<a href="https://dl.blanktick.org/Blanktick-0.1.3-win-x64.zip">portable .zip</a> ·
+<a href="https://dl.blanktick.org/Blanktick-0.2.0-win-x64.msi">.msi installer</a> ·
+<a href="https://dl.blanktick.org/Blanktick-0.2.0-win-x64.zip">portable .zip</a> ·
 or <code>winget install 9MW3G5H3RF3M -s msstore</code></p>
 
 <p align="center"><img src="design/readme/claude-checks-a-pc.gif" alt="A real Claude Code session: Claude runs a Blanktick scan over MCP, reports the score alongside what could not be checked, and lists the 13 checks Windows would not answer." width="820"><br>
@@ -53,10 +53,23 @@ own AI agent help you close the gaps.
 | **Live:** an AI assistant starting a shell (cmd, PowerShell, mshta) | `DYN-AI-001` |
 | **Live:** an AI agent acting right after reading outside content | `DYN-AI-003` |
 
-**Your AI on your side.** `Blanktick.exe --mcp` is a stdio MCP server with eight
-read-only tools ([docs/mcp.md](docs/mcp.md)). Connect Claude or another agent and it
-can explain what is exposed and how to fix it. It cannot change anything: there are
-no fix tools by design, and a test enforces that. The agent explains; you act.
+**It fixes what it finds (new in 0.2.0).** Press Fix on a finding and Blanktick shows
+exactly what will change, any side effect, and whether Windows will ask for admin
+rights; nothing happens until you confirm. 42 fixes are automatic (SMBv1, LLMNR,
+firewall profiles, Defender protections, UAC secure desktop, WDigest, RDP, risky
+Run-key entries, hosts-file redirects, Office macro settings, an Ollama server open
+to the network, and more) and 16 are guided (Blanktick opens the exact Windows page).
+Every change is logged with the value it replaced and can be undone from *Recent
+fixes*. Admin fixes run one elevated PowerShell per fix behind Windows' own UAC
+prompt; the elevated process checks the script's SHA-256 before running it, so a
+swapped file is refused. `Blanktick --fix-scripts` prints every fix script.
+
+**Your AI on your side.** `Blanktick.exe --mcp` is a stdio MCP server with thirteen
+tools ([docs/mcp.md](docs/mcp.md)). Connect Claude or another agent and it can explain
+what is exposed and how to fix it. Two tools can apply and undo Blanktick's fixes,
+and they refuse unless you turn on *Let AI assistants apply fixes* in Settings (off by
+default); admin fixes still wait for your yes in Windows. A test pins those two as
+the only tools that change anything.
 
 What it does not do: delete or quarantine anything, block every attack, or replace
 Windows Security. The live rules run while the app is open and flag by default; they
@@ -148,7 +161,7 @@ If that *passes*, the gate is dead and its silence means nothing.
 | `design/` — tokens, interactive prototype | **Working.** |
 | `ios/BlanktickCore/` — Swift mirror | **Written, not compiled.** No Swift toolchain on Windows. |
 
-**457 tests across the three JVM modules, 0 failures.** core (350) and desktop (77) re-run on 2026-11-03 for the 0.1.3 release; the Android app (30) was last run with `gradlew check` on 2026-09-25.
+**515 tests across the JVM modules, 0 failures.** core (350), desktop (100) and sensor (35) re-run on 2026-12-03 for the 0.2.0 release; the Android app (30) was last run with `gradlew check` on 2026-09-25.
 
 **Honest caveats.** The Swift sources mirror the Kotlin line for line and pin the
 identical hash vectors, but have never been through a compiler — a reviewed
@@ -546,7 +559,8 @@ Blanktick --probe     # prints every field it read, including the nulls
 `--script` output is one readable block you can paste into a terminal and
 compare against what the app displayed. `WindowsProbeTest` asserts that the
 script contains no mutating cmdlet, no network cmdlet, and no cmdlet needing
-elevation — **Blanktick reports, you decide and act.** It never changes a setting.
+elevation — **the scan reports and changes nothing.** Fixing is a separate step you
+choose; see `Blanktick --fix-scripts` for every script a fix can run.
 
 `--probe` is how a "not checkable" is diagnosed: a field printed as `null` is
 either an honest platform limit or a collector bug, and this is how the two are
@@ -672,14 +686,15 @@ problems are not present. The app says that too.
 
 Blanktick speaks [MCP](https://modelcontextprotocol.io) over stdio, so any model with
 an MCP client can ask about this computer and get real answers rather than
-guesses: `Blanktick.exe --mcp`. Eight tools, all read-only — a scan, the raw facts
-including the nulls, the exact script it runs, its coverage on this platform,
-three that query the stored scan history, and one that reviews an exported
-network capture. `docs/mcp.md` has the full table, and there is a
+guesses: `Blanktick.exe --mcp`. Thirteen tools. Eleven are questions — a scan, the
+raw facts including the nulls, the exact script it runs, its coverage on this
+platform, three that query the stored scan history, one that reviews an exported
+network capture, and three about fixes (what can be fixed, a preview of one, the
+log). Two apply and undo a fix, and only if the user allowed it in Settings. `docs/mcp.md` has the full table, and there is a
 [one-minute video of the setup](ad/blanktick-claude-mcp/renders/video.mp4).
 
 Claude Desktop users can install the one-click extension (`tools/build-mcpb.sh`
-builds `Blanktick-0.1.3.mcpb`). In Claude Code:
+builds `Blanktick-0.2.0.mcpb`). In Claude Code:
 
 ```
 /plugin marketplace add opemaid/blanktick
@@ -688,9 +703,9 @@ builds `Blanktick-0.1.3.mcpb`). In Claude Code:
 
 Stdio, not HTTP: your client launches Blanktick and talks to it over standard input
 and output. No socket is opened and the bytecode gate that forbids networking
-code still passes. And **every tool is a question** — nothing there fixes,
-removes, disables or quarantines anything, which is the same promise the app has
-made since its first commit and is enforced by a test.
+code still passes. Only `blanktick_fix_apply` and `blanktick_fix_undo` change the
+machine; they use Blanktick's reviewed fix catalog, refuse unless the user switched
+AI fixes on, and a test pins them as the only two.
 
 Setup and the reasoning: [`docs/mcp.md`](docs/mcp.md).
 

@@ -56,7 +56,21 @@ data class Settings(
      * the default posture stays "keep nothing" and turning it on is the user's
      * explicit act. See [com.blanktick.desktop.history.ScanHistory].
      */
-    val keepHistory: Boolean = false
+    val keepHistory: Boolean = false,
+    /**
+     * Whether an AI assistant connected over MCP may apply fixes itself.
+     *
+     * Off by default, and turning it on is the user's explicit act in Settings.
+     * With it off, `blanktick_fix_apply` and `blanktick_fix_undo` refuse before
+     * anything runs, and the assistant can only describe a fix. With it on,
+     * fixes that need administrator rights still stop at Windows' own consent
+     * prompt; only per-user settings can change with nobody at the keyboard.
+     *
+     * This is consent, not a security boundary: anything already running as
+     * this user could edit this file, but it could equally change the settings
+     * the fixes touch without Blanktick's help.
+     */
+    val allowAiFixes: Boolean = false
 ) {
     enum class ThemeChoice { SYSTEM, LIGHT, DARK }
 
@@ -67,14 +81,16 @@ data class Settings(
         // keepHistory existed, and printed on screen as proof of the claim.
         appendLine("# This file holds preferences only: no scan results, no scores, no findings")
         appendLine("# and nothing identifying this machine. Scan history, if you turn it on, is")
-        appendLine("# kept in history.jsonl beside this file. Delete either at any time; the app")
-        appendLine("# will start again with defaults.")
+        appendLine("# kept in history.jsonl beside this file. Fixes applied with Blanktick are")
+        appendLine("# logged in fixes.jsonl beside it, with what each replaced, so they can be")
+        appendLine("# undone. Delete any of them at any time; the app starts again with defaults.")
         appendLine()
         appendLine("reduceMotion=$reduceMotion")
         appendLine("theme=${theme.name.lowercase()}")
         appendLine("textScale=$textScale")
         lastPhotoFolder?.let { appendLine("lastPhotoFolder=$it") }
         appendLine("keepHistory=$keepHistory")
+        appendLine("allowAiFixes=$allowAiFixes")
     }
 
     companion object {
@@ -121,7 +137,8 @@ data class Settings(
                 // unusable window with no way back to Settings to fix it.
                 textScale = kv["textScale"]?.toFloatOrNull()?.coerceIn(0.8f, 2.0f) ?: 1.0f,
                 lastPhotoFolder = kv["lastPhotoFolder"]?.takeIf { it.isNotBlank() },
-                keepHistory = kv["keepHistory"]?.toBooleanStrictOrNull() ?: false
+                keepHistory = kv["keepHistory"]?.toBooleanStrictOrNull() ?: false,
+                allowAiFixes = kv["allowAiFixes"]?.toBooleanStrictOrNull() ?: false
             )
         }.getOrDefault(Settings())
 

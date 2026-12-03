@@ -9,6 +9,7 @@ Use the security-checkup skill. Run `blanktick_scan` (it takes about 100 seconds
 3. What could not be checked on this machine, and why.
 4. If stored history exists, what changed since the previous scan.
 
-Change nothing on the machine. Recommend; the user decides and acts.
+Do not apply anything during a check-up. If the user then asks you to fix something, follow the
+fixing rules in the skill: preview first, say what changes, and only apply if Blanktick allows it.
 
 $ARGUMENTS

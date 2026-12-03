@@ -1,0 +1,84 @@
+{
+  "$schema": "https://fundingjson.org/schema/v1.1.0.json",
+  "version": "v1.1.0",
+  "entity": {
+    "type": "organisation",
+    "role": "owner",
+    "name": "K2024164432 (Pty) Ltd",
+    "email": "sdamoyi@blanktick.org",
+    "description": "A South African software company (registration K2024164432) founded by Simphiwe Damoyi, a messaging and collaboration specialist. It builds and maintains Blanktick, a free, open-source, offline security checkup for Windows.",
+    "webpageUrl": {
+      "url": "https://blanktick.org"
+    }
+  },
+  "projects": [
+    {
+      "guid": "blanktick",
+      "name": "Blanktick",
+      "description": "Blanktick is a free, AGPL-licensed security checkup for Windows that runs entirely on the device it checks. The build enforces that it has no networking code: a bytecode gate fails the build if any Blanktick class or runtime dependency references a networking API, so it cannot send telemetry or phone home. It audits device posture (encryption, firewall, updates, persistence, installed software, USB, AI-agent and MCP configuration), checks passwords and links against offline breach and blocklist data, and offers an opt-in live-protection sensor that flags behaviours such as Office spawning a shell, ransomware-style mass writes, C2 beaconing and DNS tunnelling. Its core rule is that a check it could not run is reported as not checked, never as a pass. It is built for people who cannot or should not trust a cloud security product with data about their machine.",
+      "webpageUrl": {
+        "url": "https://blanktick.org"
+      },
+      "repositoryUrl": {
+        "url": "https://github.com/opemaid/blanktick",
+        "wellKnown": "https://github.com/opemaid/blanktick/blob/blanktick-policy-and-fixes/.well-known/funding-manifest-urls"
+      },
+      "licenses": [
+        "spdx:AGPL-3.0-only"
+      ],
+      "tags": [
+        "security",
+        "privacy",
+        "offline",
+        "windows",
+        "endpoint-security",
+        "kotlin",
+        "desktop",
+        "malware-detection"
+      ]
+    }
+  ],
+  "funding": {
+    "channels": [
+      {
+        "guid": "bank",
+        "type": "bank",
+        "address": "Company bank account in South Africa, details on request",
+        "description": "Contact sdamoyi@blanktick.org for bank details and company tax documents."
+      }
+    ],
+    "plans": [
+      {
+        "guid": "development-2027",
+        "status": "active",
+        "name": "Blanktick development grant",
+        "description": "Funds about six months of focused development: code-signing for the direct .msi/.zip downloads (the Microsoft Store build is already signed), an AMSI provider for fileless-attack detection, CIS benchmark mapping for every check with copy-paste fixes, an independent security review, and translations.",
+        "amount": 35000,
+        "currency": "USD",
+        "frequency": "one-time",
+        "channels": [
+          "bank"
+        ]
+      },
+      {
+        "guid": "any-amount",
+        "status": "active",
+        "name": "General support",
+        "description": "Any amount, put towards code-signing certificates, test hardware and hosting.",
+        "amount": 0,
+        "currency": "USD",
+        "frequency": "one-time",
+        "channels": [
+          "bank"
+        ]
+      }
+    ],
+    "history": [
+      {
+        "year": 2026,
+        "currency": "USD",
+        "description": "Self-funded by the founder. No grants or donations received so far."
+      }
+    ]
+  }
+}

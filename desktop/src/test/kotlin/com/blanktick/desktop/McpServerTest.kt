@@ -82,7 +82,9 @@ class McpServerTest {
         assertEquals(
             setOf(
                 "blanktick_scan", "blanktick_facts", "blanktick_probe_script", "blanktick_coverage",
-                "blanktick_history", "blanktick_search", "blanktick_changes", "blanktick_netlog"
+                "blanktick_history", "blanktick_search", "blanktick_changes", "blanktick_netlog",
+                "blanktick_fixes", "blanktick_fix_preview", "blanktick_fix_apply", "blanktick_fix_undo",
+                "blanktick_fix_log"
             ),
             names
         )
@@ -93,34 +95,68 @@ class McpServerTest {
     }
 
     /**
-     * Every tool is a question, and that is a promise this app has to keep.
+     * Every tool is a question except the two that apply and undo fixes, and
+     * that list is pinned here.
      *
      * Blanktick ships `DSK-AI-002`, which tells people an MCP entry lets a model run
-     * commands on their machine and that it hides from every startup checker.
-     * Shipping an MCP server after writing that is only defensible if this one
-     * changes nothing — so no tool may be named or described as doing so, and a
-     * future one that fixes, removes, disables or quarantines something fails
-     * here.
+     * commands on their machine. This server may change the machine only through
+     * [ALLOWED_TO_CHANGE], only from a fixed catalog, and only after the person
+     * turned it on. A new tool whose name says it changes something fails here
+     * until someone adds it to the list on purpose — and its description must
+     * say so in capitals, so no model can miss it.
      */
     @Test
-    fun `no tool offers to change the machine`() {
+    fun `only the pinned fix tools may change the machine`() {
         val tools = exchange("""{"jsonrpc":"2.0","id":3,"method":"tools/list"}""")
             .single()["result"]?.get("tools")?.asArray
         assertNotNull(tools)
 
         val mutating = listOf(
-            "fix", "remove", "delete", "disable", "enable", "set_", "quarantine",
-            "clean", "repair", "harden", "apply", "write", "install", "uninstall"
+            "remove", "delete", "disable", "enable", "set_", "quarantine", "undo",
+            "clean", "repair", "harden", "apply", "write", "install", "uninstall", "run_", "exec"
         )
         val offenders = tools.filter { t ->
             val name = t["name"]?.asString.orEmpty().lowercase()
-            mutating.any { name.contains(it) }
+            name !in ALLOWED_TO_CHANGE && mutating.any { name.contains(it) }
         }.mapNotNull { it["name"]?.asString }
+        assertTrue(offenders.isEmpty(), "These tools look like they change the machine and are not pinned: $offenders")
 
-        assertTrue(
-            offenders.isEmpty(),
-            "Blanktick reports and never changes the machine. These tools break that: $offenders"
-        )
+        for (name in ALLOWED_TO_CHANGE) {
+            val t = tools.firstOrNull { it["name"]?.asString == name }
+            assertNotNull(t, "$name is pinned but missing")
+            assertTrue(
+                t["description"]?.asString.orEmpty().contains("CHANGES THIS COMPUTER"),
+                "$name must say plainly that it changes the computer"
+            )
+        }
+    }
+
+    @Test
+    fun `fix tools refuse before anything runs while the user has not allowed it`() {
+        val journal = java.nio.file.Files.createTempDirectory("bt-mcp-").toFile().resolve("fixes.jsonl")
+        val out = StringWriter()
+        McpServer(
+            input = listOf(
+                """{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"blanktick_fix_apply","arguments":{"fix":"smb1-off","finding":"DSK-NET-003#smb1"}}}""",
+                """{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"blanktick_fix_undo","arguments":{"entry":"abcd1234"}}}"""
+            ).joinToString("\n").reader().buffered(),
+            output = out,
+            settings = { com.blanktick.desktop.Settings(allowAiFixes = false) },
+            journal = journal
+        ).run()
+        val replies = out.toString().lineSequence().filter { it.isNotBlank() }.map { Json.parse(it) }.toList()
+        assertEquals(2, replies.size)
+        for (r in replies) {
+            val result = r["result"]
+            assertEquals(true, result?.get("isError")?.asBool)
+            val text = result?.get("content")?.asArray?.firstOrNull()?.get("text")?.asString.orEmpty()
+            assertTrue(text.contains("did not change anything"), text)
+        }
+        kotlin.test.assertFalse(journal.exists(), "a refused fix must not be logged as if it ran")
+    }
+
+    private companion object {
+        val ALLOWED_TO_CHANGE = setOf("blanktick_fix_apply", "blanktick_fix_undo")
     }
 
     @Test

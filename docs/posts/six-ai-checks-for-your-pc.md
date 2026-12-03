@@ -156,7 +156,8 @@ security settings, offline. It is free and open source (AGPL-3.0), and its build
 if networking code is ever added. It also tells you which checks it **could not** run,
 instead of counting them as passes.
 
-It ships a read-only MCP server, so you can ask your own assistant:
+It ships an MCP server, so you can ask your own assistant (and, from 0.2.0, let it apply
+Blanktick's fixes if you switch that on in Settings):
 
 ```
 /plugin marketplace add opemaid/blanktick

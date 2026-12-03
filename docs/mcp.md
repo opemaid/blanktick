@@ -11,23 +11,38 @@ and get real answers instead of guesses.
 Blanktick.exe --mcp
 ```
 
-## What it does not do
+## What it may change, and who decides
 
-**Every tool is a question.** There is no tool that fixes a finding, changes a
-setting, deletes a file or quarantines anything — not because it would be hard,
-but because a model acting on a security report without a person in the loop is
-a worse idea than any problem it would solve.
+Until 0.2.0 every tool was a question. From 0.2.0 Blanktick can fix what it finds,
+and two tools can change the machine: `blanktick_fix_apply` and
+`blanktick_fix_undo`. The rules around them are exact:
 
-That is not a general principle borrowed from somewhere; it is the same promise
-the app has made since its first commit. Blanktick reports, and the user decides and
-acts. `McpServerTest` fails the build if a tool is ever added whose name
-suggests otherwise.
+- **The person decides.** Both refuse, before anything runs, unless the user turned
+  on *Let AI assistants apply fixes* in Blanktick > Settings. It is off by default,
+  and there is no tool that turns it on.
+- **Only Blanktick's fixes.** There is no "run this" tool. A fix is picked by id from
+  a fixed catalog of reviewed PowerShell scripts (`Blanktick --fix-scripts` prints
+  every one); the arguments only say *which* finding, and the finding's values reach
+  the script as quoted literals, never as code.
+- **Admin changes need a human click.** A fix that needs administrator rights asks
+  Windows for its own UAC prompt. Started from a background MCP connection, Windows
+  may show that prompt as a flashing shield in the taskbar; it gives up after about
+  two minutes, and declining it changes nothing.
+- **Everything is logged and undoable.** Each fix records the value it replaced in
+  `%APPDATA%\Blanktick\fixes.jsonl`; `blanktick_fix_log` lists them and
+  `blanktick_fix_undo` reverts one. The few fixes whose undo would need a stored
+  password say they cannot be undone before they run.
+- **A fix is not proof.** The assistant is told to re-scan afterwards and report
+  whether the finding is actually gone.
 
-It matters more here than it would elsewhere, because Blanktick ships a rule
-(`DSK-AI-002`) telling people that an MCP entry lets a model run commands on
-their machine and that it appears in none of the startup locations anything else
-checks. Shipping an MCP server after writing that is only defensible if this one
-is exactly what the app claims to be.
+`McpServerTest` pins the two mutating tools: any other tool whose name suggests it
+changes something fails the build, and both must say "CHANGES THIS COMPUTER" in
+their description.
+
+This matters more here than elsewhere, because Blanktick ships a rule
+(`DSK-AI-002`) telling people that an MCP entry lets a model run commands on their
+machine. Blanktick's own entry lets a model change settings only from that fixed
+list, only with the user's switch on, and only where the user can see and undo it.
 
 ## It does not touch the network
 
@@ -51,6 +66,11 @@ Blanktick's own classes, and it still passes with this in place.
 | `blanktick_search` | Findings across stored scans, filtered by severity / rule / category / date. Reads the store, does not scan. |
 | `blanktick_changes` | What is new and what is no longer found between the two most recent scans. Reads the store, does not scan. |
 | `blanktick_netlog` | Review a Wireshark capture the user exported (CSV): domains queried, external destinations, cleartext protocols, and any queried name on the offline blocklist. Reads the file, captures nothing. |
+| `blanktick_fixes` | The fixes available for the current findings: automatic or guided, needs admin or not, undoable or not, and whether AI fixes are allowed right now. |
+| `blanktick_fix_preview` | Exactly what one fix would change for one finding: side effects and the full script, plus its undo. Runs nothing. |
+| `blanktick_fix_apply` | **Changes the PC.** Applies one fix to one finding. Refuses unless the user allowed AI fixes in Settings. |
+| `blanktick_fix_undo` | **Changes the PC.** Reverts a fix by its log id. Same rule. |
+| `blanktick_fix_log` | Every fix applied on this PC, by the user or an assistant, newest first, with undo status. |
 
 The last three let a model **ask about the machine without re-running a
 100-second scan** — it searches the stored record instead. They read; they never
@@ -94,7 +114,7 @@ stops.
 
 ### The easy way: install it as a Claude extension or plugin
 
-**Claude Desktop — one click.** Download [`Blanktick-0.1.3.mcpb`](https://dl.blanktick.org/Blanktick-0.1.3.mcpb) and double-click it, or
+**Claude Desktop — one click.** Download [`Blanktick-0.2.0.mcpb`](https://dl.blanktick.org/Blanktick-0.2.0.mcpb) and double-click it, or
 drag it onto *Settings → Extensions*. The bundle carries Blanktick itself, so there is
 no config file to edit and nothing else to install. Build it with
 `tools/build-mcpb.sh`; the manifest is `integrations/claude-desktop/manifest.json`.
@@ -112,6 +132,28 @@ that carries the two reporting rules below into every answer, and a
 Its launcher looks in `%LOCALAPPDATA%\Blanktick`, `%LOCALAPPDATA%\Programs\Blanktick`
 and `%ProgramFiles%\Blanktick`; for the portable zip or a source build, set
 `BLANKTICK_EXE` to the full path of `Blanktick.exe`.
+
+### Microsoft Store install: no path needed
+
+The Store package (0.1.4 and later) does two things on install:
+
+- **`blanktick.exe` alias.** Use `blanktick.exe` as the command in any MCP client
+  instead of the full path, which for a Store app sits under the hidden
+  `WindowsApps` folder. GitHub Copilot in VS Code (`.vscode/mcp.json`, Agent mode):
+
+  ```json
+  { "servers": { "blanktick": { "type": "stdio", "command": "blanktick.exe", "args": ["--mcp"] } } }
+  ```
+
+- **Windows agent registry.** The package declares the
+  `com.microsoft.windows.ai.mcpServer` extension, so Blanktick's server is listed
+  in the Windows On-Device Agent Registry for agents that read it. The Microsoft
+  Copilot app does **not** use third-party servers from it yet (as of Copilot
+  156, it only uses Microsoft's own Settings and Files connectors). The
+  registration is there so Blanktick works on the day that changes. The
+  registration file, `desktop/msix/mcp/manifest.json`, is generated by
+  `tools/gen-msix-mcp-manifest.py` from the server's own `initialize` and
+  `tools/list` replies, so it cannot describe tools the server does not have.
 
 ### By hand
 

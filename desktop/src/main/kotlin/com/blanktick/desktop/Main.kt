@@ -51,6 +51,7 @@ fun main(args: Array<String>) {
     when {
         "--probe" in args -> printProbe()
         "--script" in args -> printScript()
+        "--fix-scripts" in args -> printFixScripts()
         "--tools" in args -> printTools()
         "--scan" in args -> printScan()
         "--netlog" in args -> printNetlog(args.getOrNull(args.indexOf("--netlog") + 1))
@@ -548,6 +549,23 @@ private fun printScan() {
         println()
         println("--- checks that do not apply to this computer ---")
         explained.forEach { println("  ${it.ruleId}  ${it.description}\n      ${it.notApplicableReason}") }
+    }
+}
+
+/** Every fix in the catalog with its exact scripts, for review before trusting any of them. */
+private fun printFixScripts() {
+    println(com.blanktick.desktop.remediate.FixScripts.prelude)
+    for (f in com.blanktick.desktop.remediate.FixCatalog.all) {
+        println("# " + "=".repeat(76))
+        println("# " + f.id + "  (" + f.ruleId + (f.subjects?.let { " " + it.joinToString("/") } ?: "") + ")  " + f.title)
+        println("# " + f.whatChanges)
+        f.sideEffects?.let { println("# side effects: " + it) }
+        println("# ---- apply")
+        println(com.blanktick.desktop.remediate.FixScripts.resource(f.script + ".apply.ps1").orEmpty())
+        if (f.reversible && f.mode == com.blanktick.desktop.remediate.FixMode.AUTOMATIC) {
+            println("# ---- undo")
+            println(com.blanktick.desktop.remediate.FixScripts.resource(f.script + ".undo.ps1").orEmpty())
+        }
     }
 }
 

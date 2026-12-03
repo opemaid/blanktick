@@ -567,6 +567,9 @@ pre {
    and never show it larger than the Blanktick logo (the logo above is ~185px wide). */
 .foot-badge { display: inline-block; margin-top: 18px; line-height: 0; }
 .foot-badge img { display: block; width: 116px; height: 50px; margin-left: -6px; }
+.foot-badge + .foot-badge { margin-left: 14px; vertical-align: top; margin-top: 21px; }
+.foot-badge + .foot-badge img { width: 161px; height: 44px; margin-left: 0; }
+.foot-member { font-size: 13px; color: var(--on-kelp-2); margin-top: 14px; }
 .foot-col h2 { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--paper); font-weight: 600; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(251, 250, 246, .35); }
 .foot-col ul { list-style: none; margin: 0; padding: 0; }
 .foot-col li { padding: 5px 0; }

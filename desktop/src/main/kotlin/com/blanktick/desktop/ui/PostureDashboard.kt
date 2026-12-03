@@ -1,5 +1,6 @@
 package com.blanktick.desktop.ui
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
@@ -153,6 +154,9 @@ fun PostureDashboard(
             WhatWasChecked(state.report) { cat -> onOpenPolicy(PolicyFilter(PolicyFilter.View.ALL, category = cat)) }
         }
 
+        // ---- fixes applied, with undo (only when there are any) -----------
+        RecentFixes()
+
         // ---- findings (full width — the tall, variable-length content) ----
         Panel("Needs attention") {
             val findings = r.actionableFindings.sortedByDescending { it.deduction }
@@ -197,7 +201,7 @@ internal fun Panel(
                 fontWeight = FontWeight.Bold,
                 color = c.inkFaint
             )
-            content()
+            if (onClick != null) DisableSelection { content() } else content()
         }
     }
 }
@@ -211,13 +215,13 @@ private fun PipelineTile(modifier: Modifier, label: String, value: String, sub: 
         modifier.fillMaxHeight().hoverable(source).interactive(shape, onClick = onClick),
         color = if (hovered) c.kelpTint else c.surfaceSunk,
         shape = shape
-    ) {
+    ) { DisableSelection {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = c.inkMuted)
             Text(value, style = LedgerNumberStyle.copy(fontSize = 34.sp, fontWeight = FontWeight.SemiBold), color = c.ink)
             Text(sub, style = MaterialTheme.typography.labelSmall, color = c.inkFaint)
         }
-    }
+    }}
 }
 
 @Composable
@@ -240,7 +244,7 @@ private fun DeductionBars(result: ScanResult, onCategory: (Category) -> Unit) {
                     .background(if (hovered) c.surfaceSunk else Color.Transparent, shape)
                     .padding(4.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
+            ) { DisableSelection {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(cat.category.displayName, style = MaterialTheme.typography.bodyLarge, color = c.ink)
                     Text("−${cat.deduction}", style = LedgerNumberStyle, color = c.inkMuted)
@@ -254,7 +258,7 @@ private fun DeductionBars(result: ScanResult, onCategory: (Category) -> Unit) {
                             .background(c.medium, RoundedCornerShape(6.dp))
                     )
                 }
-            }
+            }}
         }
         Text(
             "Only areas with a deduction appear. Each category is capped, so one bad area cannot sink the score.",
@@ -283,13 +287,13 @@ private fun WhatWasChecked(report: ScanReport, onCategory: (Category) -> Unit) {
                             .interactive(shape) { onCategory(cat) }
                             .background(if (hovered) LocalBlanktickColors.current.surfaceSunk else Color.Transparent, shape)
                             .padding(4.dp)
-                    ) {
+                    ) { DisableSelection {
                         StatusRow(
                             ran = ran > 0,
                             label = cat.displayName,
                             sub = if (ran > 0) "$ran check(s) ran" else "not observable on this device"
                         )
-                    }
+                    }}
                 }
                 repeat(3 - rowCats.size) { Spacer(Modifier.weight(1f)) }
             }

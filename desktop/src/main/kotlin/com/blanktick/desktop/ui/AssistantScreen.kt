@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,6 +97,20 @@ fun AssistantScreen(state: AppState) {
             modifier = Modifier.widthIn(max = 680.dp)
         )
 
+        // A finding sent here from its card ("Get help from an AI assistant").
+        val pending by state.assistantPrompt.collectAsState()
+        pending?.let { prompt ->
+            SectionHeader("Your question about a finding")
+            ConfigBlock(
+                subtitle = "Copy this and paste it into your assistant. If Blanktick is not connected to it " +
+                    "yet, set that up below first, so the assistant can look at this computer instead " +
+                    "of guessing. Blanktick has not sent this anywhere.",
+                body = prompt,
+                copiedLabel = if (copied == "prompt") "Copied" else "Copy question"
+            ) { clip.setText(AnnotatedString(prompt)); copied = "prompt" }
+            SecondaryButton("Dismiss") { state.clearAssistantPrompt() }
+        }
+
         if (!resolved) {
             Notice(
                 "You are running Blanktick from a source checkout, so the path below is the " +
@@ -142,9 +157,11 @@ fun AssistantScreen(state: AppState) {
         SectionHeader("What this grants")
         Card {
             Text(
-                "Read-only access to this machine's security posture. Every tool is a question — " +
-                    "nothing an assistant can call through Blanktick changes a setting, removes a " +
-                    "file, or fixes a finding. It surveys and recommends; you decide and act.",
+                "Access to this machine's security posture, and to Blanktick's fixed list of fixes. " +
+                    "Every tool is a question except two — apply a fix and undo a fix — and those " +
+                    "refuse unless you turn on \"Let AI assistants apply fixes\" in Settings (off by " +
+                    "default). Even then, fixes that need administrator rights stop at the Windows " +
+                    "prompt for you to accept, and every change is listed in Recent fixes with Undo.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = c.inkMuted
             )

@@ -1,0 +1,163 @@
+package com.blanktick.desktop.remediate
+
+import com.blanktick.core.model.Finding
+import com.blanktick.desktop.Settings
+import java.io.File
+
+/**
+ * The one entry point for changing the machine. The GUI and the MCP server both
+ * come through here, so the AI gate and the journal cannot be skipped by one of
+ * them.
+ */
+object Remediator {
+
+    private val isWindows: Boolean =
+        System.getProperty("os.name").orEmpty().lowercase().contains("win")
+
+    const val AI_DISABLED_MESSAGE =
+        "Blanktick did not change anything. Applying fixes from an AI assistant is switched off. " +
+            "The person at this computer can turn it on in Blanktick > Settings > Fixes " +
+            "(\"Let AI assistants apply fixes\"), or apply this fix themselves from the finding " +
+            "in the Blanktick window. Until then, describe the fix to them instead."
+
+    /** Fixes available for this finding on this platform, automatic ones first. */
+    fun fixesFor(f: Finding): List<Fix> = fixesFor(Target.of(f))
+
+    fun fixesFor(t: Target): List<Fix> =
+        if (!isWindows) emptyList()
+        else FixCatalog.all.filter { it.matches(t) }.sortedBy { it.mode.ordinal }
+
+    /** The exact script that would run, for review. Runs nothing. */
+    fun preview(fix: Fix, t: Target): String =
+        if (fix.mode == FixMode.GUIDED || !fix.reversible) FixScripts.applyScript(fix, t)
+        else FixScripts.applyScript(fix, t) + "\r\n# ---- undo script (run only if you choose Undo) ----\r\n" +
+            (FixScripts.resource("${fix.script}.undo.ps1") ?: "")
+
+    /**
+     * One fix at a time. Undo checks "still undoable?" and then logs the undo;
+     * two undos of the same entry run together (a double click, the GUI and an
+     * assistant at once) both passed the check before either logged, and both
+     * ran. Found in the live log: two UNDONE entries for one fix, 4 s apart.
+     * Serialising apply and undo makes check-run-log one step. It also stops
+     * two elevated fixes racing on the same setting.
+     */
+    @Synchronized
+    fun apply(
+        fix: Fix,
+        t: Target,
+        actor: Actor,
+        settings: Settings = Settings.load(),
+        journal: File = FixJournal.file(),
+        runner: (String, Boolean, Long) -> FixRunner.Run = FixRunner::run
+    ): FixResult {
+        if (actor == Actor.AI && fix.mode == FixMode.AUTOMATIC && !settings.allowAiFixes) {
+            return FixResult(FixStatus.REFUSED, AI_DISABLED_MESSAGE, fix.id, t)
+        }
+        if (!isWindows) return FixResult(FixStatus.REFUSED, "Fixes are only available on Windows.", fix.id, t)
+        if (!fix.matches(t)) {
+            return FixResult(FixStatus.REFUSED, "Fix ${fix.id} does not apply to ${t.key}.", fix.id, t)
+        }
+
+        val script = try {
+            FixScripts.applyScript(fix, t)
+        } catch (e: IllegalArgumentException) {
+            return FixResult(FixStatus.REFUSED, "Refused: ${e.message}", fix.id, t)
+        }
+
+        val elevated = fix.mode == FixMode.AUTOMATIC && fix.needsAdmin(t)
+        val run = runner(script, elevated, fix.timeoutSeconds)
+        val result = interpret(fix, t, run, success = if (fix.mode == FixMode.GUIDED) FixStatus.OPENED else FixStatus.APPLIED)
+
+        // Guided fixes changed nothing, so there is nothing to undo or to record
+        // beyond the fact that a page was opened; they are still journalled so
+        // the log answers "what did the assistant do on my machine".
+        if (result.status == FixStatus.CANCELLED || result.status == FixStatus.REFUSED) return result
+        val entry = FixJournal.append(fix.id, t, actor, result.status, result.message, result.before, result.after, at = journal)
+        return result.copy(journalId = entry.id)
+    }
+
+    @Synchronized
+    fun undo(
+        entryId: String,
+        actor: Actor,
+        settings: Settings = Settings.load(),
+        journal: File = FixJournal.file(),
+        runner: (String, Boolean, Long) -> FixRunner.Run = FixRunner::run
+    ): FixResult {
+        val entry = FixJournal.find(entryId, journal)
+            ?: return FixResult(FixStatus.REFUSED, "No fix with id $entryId in the log.", "", null)
+        val fix = FixCatalog.byId(entry.fixId)
+            ?: return FixResult(FixStatus.REFUSED, "This version of Blanktick no longer knows fix ${entry.fixId}.", entry.fixId, entry.target)
+        if (actor == Actor.AI && !settings.allowAiFixes) {
+            return FixResult(FixStatus.REFUSED, AI_DISABLED_MESSAGE, fix.id, entry.target)
+        }
+        if (!fix.reversible) {
+            return FixResult(FixStatus.REFUSED, "${fix.title} cannot be undone: ${fix.notReversibleWhy}", fix.id, entry.target)
+        }
+        if (!FixJournal.undoable(entry, journal)) {
+            return FixResult(FixStatus.REFUSED, "Entry $entryId is not an applied fix that is still in place.", fix.id, entry.target)
+        }
+
+        val script = try {
+            FixScripts.undoScript(fix, entry.target, entry.before)
+        } catch (e: IllegalArgumentException) {
+            return FixResult(FixStatus.REFUSED, "Refused: ${e.message}", fix.id, entry.target)
+        }
+        val run = runner(script, fix.needsAdmin(entry.target), fix.timeoutSeconds)
+        val result = interpret(fix, entry.target, run, success = FixStatus.UNDONE)
+        if (result.status == FixStatus.CANCELLED) return result
+        val logged = FixJournal.append(
+            fix.id, entry.target, actor, result.status, result.message,
+            result.before, result.after, undoes = if (result.status == FixStatus.UNDONE) entry.id else null, at = journal
+        )
+        return result.copy(journalId = logged.id)
+    }
+
+    private fun interpret(fix: Fix, t: Target, run: FixRunner.Run, success: FixStatus): FixResult {
+        if (run.cancelled) {
+            return FixResult(
+                FixStatus.CANCELLED,
+                "The Windows administrator prompt was declined or went unanswered, so nothing was changed. " +
+                    "If no prompt appeared on screen, look for a flashing shield icon in the taskbar: Windows " +
+                    "shows prompts from background apps (such as an AI assistant's connection to Blanktick) " +
+                    "there instead, and gives up after about two minutes.",
+                fix.id, t
+            )
+        }
+        if (run.tampered) {
+            return FixResult(
+                FixStatus.FAILED,
+                "Refused to run: the fix script was modified on disk between Blanktick writing it and " +
+                    "Windows running it. Nothing ran. Something on this computer is interfering with " +
+                    "Blanktick — run a full scan.",
+                fix.id, t
+            )
+        }
+        val out = FixScripts.parse(run.lines)
+        return when {
+            out.result == "ok" -> FixResult(
+                success,
+                buildString {
+                    append(
+                        when (success) {
+                            FixStatus.OPENED -> "Opened. Blanktick changed nothing; the change is yours to make there."
+                            FixStatus.UNDONE -> "Undone: ${fix.title} has been reverted to what it was before."
+                            else -> "Done: ${fix.title}." +
+                                (if (fix.needsRestart) " Takes effect after a restart." else "") +
+                                " Run a scan to confirm the finding is gone."
+                        }
+                    )
+                    if (out.notes.isNotEmpty()) append(" ").append(out.notes.joinToString(" "))
+                },
+                fix.id, t, out.before, out.after, out.notes
+            )
+            out.result == "error" -> FixResult(
+                FixStatus.FAILED,
+                "Stopped: " + (out.error ?: "the script reported an error") +
+                    (if (out.before.isNotEmpty()) " (some settings may have changed; see the log)" else ""),
+                fix.id, t, out.before, out.after, out.notes
+            )
+            else -> FixResult(FixStatus.FAILED, run.failure ?: "The fix produced no result.", fix.id, t, out.before, out.after, out.notes)
+        }
+    }
+}
