@@ -308,6 +308,36 @@ object FixCatalog {
         ),
         autorunDisable("autorun-disable", "DSK-AUTO-001"),
         autorunDisable("autorun-disable-unsigned", "DSK-MAL-002"),
+        *listOf("DSK-AUTO-001" to "", "DSK-MAL-002" to "-unsigned").flatMap { (rule, sfx) -> listOf(
+            Fix(
+                id = "autorun-task-disable$sfx", ruleId = rule, script = "autorun-task-disable",
+                title = "Switch off this scheduled task",
+                whatChanges = "Disables the scheduled task so it no longer runs. It is not deleted; Undo switches it back on.",
+                sideEffects = "Whatever the task did (updates, sync, a helper) stops until you undo this.",
+                applies = { t -> location(t).startsWith("Scheduled task ") && !location(t).startsWith("Scheduled task \\Microsoft\\") },
+                verify = mapOf("state" to "Disabled")
+            ),
+            Fix(
+                id = "autorun-service-disable$sfx", ruleId = rule, script = "autorun-service-disable",
+                title = "Stop and switch off this service",
+                whatChanges = "Stops the service and sets it to Disabled. It is not uninstalled; Undo restores how it started.",
+                sideEffects = "The program the service belongs to may stop working properly until you undo this.",
+                applies = { t -> location(t) == "Service" && SAFE_SERVICE_NAME.matches(t.subject) },
+                verify = mapOf("startType" to "Disabled")
+            ),
+            Fix(
+                id = "autorun-wmi-remove$sfx", ruleId = rule, script = "autorun-wmi-remove",
+                title = "Remove this WMI event subscription",
+                whatChanges = "Saves the subscription's full definition to ProgramData\\Blanktick\\backups, then removes its " +
+                    "filter, consumer and binding so it can no longer start anything.",
+                sideEffects = "Some management and monitoring tools use these on purpose; theirs would stop working.",
+                reversible = false,
+                notReversibleWhy = "Windows cannot re-create a subscription from Blanktick's log; the saved definition lets " +
+                    "you or IT put it back by hand.",
+                applies = { t -> location(t) == "WMI subscription" && t.subject.isNotBlank() && t.subject != "SCM Event Log Filter" },
+                verify = mapOf("present" to "False")
+            )
+        ) }.toTypedArray(),
         Fix(
             id = "masquerade-stop-scan", ruleId = "DSK-MAL-001",
             title = "Stop this program and scan it",

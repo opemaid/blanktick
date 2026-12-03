@@ -244,6 +244,13 @@ class RemediationTest {
         assertTrue(autorun.needsAdmin(Target("DSK-AUTO-001", "x", mapOf("location" to "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"), "")))
         val svc = FixCatalog.byId("service-path-quote")!!
         assertFalse(svc.matches(Target("DSK-SVC-001", "a\\..\\b", emptyMap(), "")))
+        val task = FixCatalog.byId("autorun-task-disable")!!
+        assertTrue(task.matches(Target("DSK-AUTO-001", "Updater", mapOf("location" to "Scheduled task \\Vendor\\"), "")))
+        assertFalse(task.matches(Target("DSK-AUTO-001", "X", mapOf("location" to "Scheduled task \\Microsoft\\Windows\\"), "")))
+        val wmi = FixCatalog.byId("autorun-wmi-remove-unsigned")!!
+        assertTrue(wmi.matches(Target("DSK-MAL-002", "evil", mapOf("location" to "WMI subscription"), "")))
+        assertFalse(wmi.matches(Target("DSK-MAL-002", "SCM Event Log Filter", mapOf("location" to "WMI subscription"), "")))
+        assertFalse(FixCatalog.byId("autorun-disable")!!.matches(Target("DSK-AUTO-001", "x", mapOf("location" to "Service"), "")))
         val cert = FixCatalog.byId("root-cert-remove")!!
         assertFalse(cert.matches(Target("DSK-CA-001", "x", mapOf("thumbprint" to "not-a-thumbprint"), "")))
     }
