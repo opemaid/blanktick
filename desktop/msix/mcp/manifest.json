@@ -2,9 +2,9 @@
   "manifest_version": "0.3",
   "name": "blanktick",
   "display_name": "Blanktick",
-  "version": "0.1.3",
-  "description": "Ask your AI assistant how secure this PC is, and get answers read off the machine. Read-only and offline.",
-  "long_description": "Blanktick is an offline security-posture scanner for Windows. This extension runs it as a local MCP server over stdio: no socket is opened and nothing on the machine is changed. Every tool is a question; your assistant recommends, you decide and act. Results report what could not be checked as well as what passed, so 'could not look' is never rounded to 'fine'. Scan history (history/search/changes) is off until you set keepHistory=true in %APPDATA%\\Blanktick\\settings.conf.",
+  "version": "0.2.0",
+  "description": "Ask your AI assistant how secure this PC is, get answers read off the machine, and fix what it finds with your permission. Offline.",
+  "long_description": "Blanktick is an offline security scanner and fixer for Windows. This extension runs it as a local MCP server over stdio: no socket is opened. Eleven tools are questions (scan, raw facts, coverage, history, the fixes available, a fix preview with its exact script, the fix log). Two change the machine, apply a fix and undo a fix, and they refuse unless you turn on 'Let AI assistants apply fixes' in Blanktick's Settings, which is off by default. Fixes come only from Blanktick's reviewed catalog; ones that need administrator rights still show the Windows prompt; every change is logged with what it replaced and can be undone. Results report what could not be checked as well as what passed, so 'could not look' is never rounded to 'fine'. Scan history is off until you turn it on in Settings.",
   "author": {
     "name": "Blanktick",
     "url": "https://blanktick.org"
@@ -120,6 +120,80 @@
           "path"
         ]
       }
+    },
+    {
+      "name": "blanktick_fixes",
+      "description": "List the fixes Blanktick can apply or guide for the findings of the most recent scan this session (runs a scan first if there is none). For each: the finding key, the fix id, whether it needs administrator rights, whether it can be undone, and whether AI-applied fixes are currently allowed. Read-only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "blanktick_fix_preview",
+      "description": "Show exactly what a fix would change for one finding: description, side effects, and the full PowerShell script (and its undo). Runs nothing. Read-only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fix": {
+            "type": "string",
+            "description": "A fix id from blanktick_fixes, e.g. smb1-off"
+          },
+          "finding": {
+            "type": "string",
+            "description": "The finding key from blanktick_fixes, e.g. DSK-NET-003#smb1"
+          }
+        },
+        "required": [
+          "fix",
+          "finding"
+        ]
+      }
+    },
+    {
+      "name": "blanktick_fix_apply",
+      "description": "Apply one fix to one finding. CHANGES THIS COMPUTER. Refuses unless the user has turned on 'Let AI assistants apply fixes' in Blanktick Settings. Admin fixes show a Windows UAC prompt the user must accept. Tell the user what will change before calling it, and run blanktick_scan refresh=true afterwards to verify.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fix": {
+            "type": "string",
+            "description": "A fix id from blanktick_fixes, e.g. smb1-off"
+          },
+          "finding": {
+            "type": "string",
+            "description": "The finding key from blanktick_fixes, e.g. DSK-NET-003#smb1"
+          }
+        },
+        "required": [
+          "fix",
+          "finding"
+        ]
+      }
+    },
+    {
+      "name": "blanktick_fix_undo",
+      "description": "Revert a fix applied earlier, by its log id from blanktick_fix_log. CHANGES THIS COMPUTER. Same permission rule as blanktick_fix_apply.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entry": {
+            "type": "string",
+            "description": "The log id shown by blanktick_fix_log"
+          }
+        },
+        "required": [
+          "entry"
+        ]
+      }
+    },
+    {
+      "name": "blanktick_fix_log",
+      "description": "List every fix applied with Blanktick on this computer (by the user or an assistant), newest first, with log ids and whether each can still be undone. Read-only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
     }
   ],
   "tools_generated": false,
@@ -128,7 +202,7 @@
     "posture",
     "windows",
     "offline",
-    "read-only"
+    "remediation"
   ],
   "license": "AGPL-3.0-only",
   "compatibility": {
@@ -148,7 +222,7 @@
             "name": "blanktick",
             "version": "1.0.0"
           },
-          "instructions": "Blanktick is a read-only security surface for surveying THIS computer: you query, you reason, you recommend — the user decides and acts. Nothing here changes a setting, removes a file, or fixes a finding, by design; if you conclude something should be changed, tell the user what and why, and let them do it.\n\nTo survey the machine: call blanktick_coverage first to learn what can and cannot be checked here; blanktick_scan for a full posture read (about 100s) or blanktick_history / blanktick_search / blanktick_changes to read what past scans already found without re-scanning; blanktick_facts for the raw readings; blanktick_probe_script to show exactly what it runs; and blanktick_netlog to review a Wireshark capture the user exported.\n\nTwo rules you must carry into every summary. (1) A fact reported as not checkable means the machine would not answer — it is NOT a pass, and rounding 'I could not look' to 'this is fine' defeats the entire tool. (2) The score is deductions subtracted from 100, so it is only meaningful next to the coverage: a machine where little could be checked scores HIGH because little was found to deduct for. Say what was not checked."
+          "instructions": "Blanktick surveys THIS computer's security and can fix what it finds. You query, reason and recommend. Fixing has rules: blanktick_fixes lists the fixes available for the current findings; blanktick_fix_preview shows exactly what one would change, including the script; blanktick_fix_apply applies one and blanktick_fix_undo reverts one, but ONLY if the user has turned on 'Let AI assistants apply fixes' in Blanktick's Settings - otherwise they refuse, and you should describe the fix for the user to apply from the Blanktick window. Before applying, tell the user what will change and any side effect the preview lists. Fixes that need admin show a Windows prompt the user must accept. A fix is not proof: run blanktick_scan with refresh=true afterwards and report whether the finding is actually gone.\n\nTo survey the machine: call blanktick_coverage first to learn what can and cannot be checked here; blanktick_scan for a full posture read (about 100s) or blanktick_history / blanktick_search / blanktick_changes to read what past scans already found without re-scanning; blanktick_facts for the raw readings; blanktick_probe_script to show exactly what it runs; and blanktick_netlog to review a Wireshark capture the user exported.\n\nTwo rules you must carry into every summary. (1) A fact reported as not checkable means the machine would not answer — it is NOT a pass, and rounding 'I could not look' to 'this is fine' defeats the entire tool. (2) The score is deductions subtracted from 100, so it is only meaningful next to the coverage: a machine where little could be checked scores HIGH because little was found to deduct for. Say what was not checked."
         },
         "tools/list": {
           "tools": [
@@ -244,6 +318,80 @@
                 "required": [
                   "path"
                 ]
+              }
+            },
+            {
+              "name": "blanktick_fixes",
+              "description": "List the fixes Blanktick can apply or guide for the findings of the most recent scan this session (runs a scan first if there is none). For each: the finding key, the fix id, whether it needs administrator rights, whether it can be undone, and whether AI-applied fixes are currently allowed. Read-only.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            {
+              "name": "blanktick_fix_preview",
+              "description": "Show exactly what a fix would change for one finding: description, side effects, and the full PowerShell script (and its undo). Runs nothing. Read-only.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "fix": {
+                    "type": "string",
+                    "description": "A fix id from blanktick_fixes, e.g. smb1-off"
+                  },
+                  "finding": {
+                    "type": "string",
+                    "description": "The finding key from blanktick_fixes, e.g. DSK-NET-003#smb1"
+                  }
+                },
+                "required": [
+                  "fix",
+                  "finding"
+                ]
+              }
+            },
+            {
+              "name": "blanktick_fix_apply",
+              "description": "Apply one fix to one finding. CHANGES THIS COMPUTER. Refuses unless the user has turned on 'Let AI assistants apply fixes' in Blanktick Settings. Admin fixes show a Windows UAC prompt the user must accept. Tell the user what will change before calling it, and run blanktick_scan refresh=true afterwards to verify.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "fix": {
+                    "type": "string",
+                    "description": "A fix id from blanktick_fixes, e.g. smb1-off"
+                  },
+                  "finding": {
+                    "type": "string",
+                    "description": "The finding key from blanktick_fixes, e.g. DSK-NET-003#smb1"
+                  }
+                },
+                "required": [
+                  "fix",
+                  "finding"
+                ]
+              }
+            },
+            {
+              "name": "blanktick_fix_undo",
+              "description": "Revert a fix applied earlier, by its log id from blanktick_fix_log. CHANGES THIS COMPUTER. Same permission rule as blanktick_fix_apply.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "entry": {
+                    "type": "string",
+                    "description": "The log id shown by blanktick_fix_log"
+                  }
+                },
+                "required": [
+                  "entry"
+                ]
+              }
+            },
+            {
+              "name": "blanktick_fix_log",
+              "description": "List every fix applied with Blanktick on this computer (by the user or an assistant), newest first, with log ids and whether each can still be undone. Read-only.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {}
               }
             }
           ]

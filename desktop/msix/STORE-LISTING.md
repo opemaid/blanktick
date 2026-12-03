@@ -1,23 +1,19 @@
-# Microsoft Store submission — Blanktick 0.1.3
+# Microsoft Store submission — Blanktick 0.2.0
 
-Package: `desktop/build/msix/Blanktick-0.1.3.0-x64.msix`, built by `tools/build-msix.sh`.
+Package: `desktop/build/msix/Blanktick-0.2.0.0-x64.msix`, built by `tools/build-msix.sh`
+(identity `Blanktick.Blanktick`, publisher `CN=F25B47F8-C5F9-48BF-96CC-BE514754A452`).
 It is unsigned on purpose: the Store signs MSIX packages when they are certified.
 
-## 1. One-time account setup (the owner does this)
+0.2.0 is a major update: Blanktick now **fixes** what it finds, from the app or from an
+AI assistant the user has allowed. Every field below that described a report-only app has
+been rewritten; the old wording ("never asks for elevation", "changes no system
+settings", "read-only MCP server") must not be reused.
 
-1. Go to https://storedeveloper.microsoft.com and register as an **Individual** developer
-   (free for individuals; identity check with ID + selfie).
-2. Partner Center → Apps and games → **New product → MSIX or PWA app** → reserve the name **Blanktick**.
-3. Product → Product management → **Product identity**. Copy three values and rebuild:
+## 1. One-time account setup (done)
 
-```bash
-MSIX_NAME="<Package/Identity/Name>" \
-MSIX_PUBLISHER="<Package/Identity/Publisher, starts CN=>" \
-MSIX_PUBLISHER_DISPLAY="<Package/Properties/PublisherDisplayName>" \
-tools/build-msix.sh
-```
-
-The Store rejects any upload whose identity doesn't match these three values exactly.
+Partner Center account with Apps and games (Store ID 9MW3G5H3RF3M). The Store rejects any
+upload whose identity does not match the reserved one exactly; `tools/build-msix.sh`
+already carries it.
 
 ## 2. Submission fields
 
@@ -36,34 +32,46 @@ The Store rejects any upload whose identity doesn't match these three values exa
 > Blanktick is a desktop (Win32/Java) app packaged as MSIX. It reads Windows security
 > settings with built-in tools (PowerShell, Get-MpComputerStatus, registry reads) to report
 > what is and is not protected, and runs Microsoft Defender's own command-line scanner
-> (MpCmdRun.exe, report-only) for the optional whole-PC scan. It runs as the signed-in user, never asks for elevation,
-> makes no network requests, and changes no system settings unless the user turns on
-> "Stop flagged processes" in Live protection.
+> (MpCmdRun.exe, report-only) for the optional whole-PC scan. From version 0.2.0 it can also
+> fix a finding when the user presses Fix and confirms: it changes that one Windows setting
+> with PowerShell, records the previous value so the change can be undone, and for settings
+> that need administrator rights asks Windows for the standard UAC prompt for that single
+> change. The app itself always runs as the signed-in user and installs no service. It makes
+> no network requests.
 
 **Notes for certification:**
 > No account or sign-in is needed. Open the app and click "Run the first scan"; a full scan
-> takes about one minute. "Scan whole PC" runs Microsoft Defender over every local drive and can
-> take 30 minutes or more; it can be stopped at any time. The app has no network code, so it works offline and has no
-> online features to test.
+> takes about two minutes. Findings that Blanktick can fix show a "Fix it" button: the first
+> click shows what will change, the second applies it, and "Recent fixes" on the dashboard
+> can undo it. Fixes that need administrator rights show the normal Windows UAC prompt;
+> declining it changes nothing. "Scan whole PC" runs Microsoft Defender over every local
+> drive and can take 30 minutes or more; it can be stopped at any time. The app has no
+> network code, so it works offline and has no online features to test.
 
 ## 3. Listing (English)
 
 **Product name:** Blanktick
 
 **Short description:**
-Blanktick, your antivirus built for AI. It finds where bad AI can get into your PC (hijacked agents, exposed AI models, leaked AI keys) and lets your own AI agent help you shut the gaps. Free, offline, no account.
+Blanktick, your antivirus built for AI. It finds where bad AI can get into your PC and now fixes it: one click, you see the change first, and you can undo it. Free, offline, no account.
 
 **Description:**
-Blanktick, your antivirus built for AI.
+Blanktick, your antivirus built for AI. Now it fixes what it finds.
 
-Bad AI can now get into your PC in ways normal antivirus never looks at: AI agents that outside content can hijack, AI model servers open to your whole network, AI keys saved in plain text, AI tools that download and run code. Blanktick finds these, watches for AI being driven to run commands while it is open, and lets your own AI agent help you shut the gaps.
+Bad AI can get into your PC in ways normal antivirus never looks at: AI agents that outside content can hijack, AI model servers open to your whole network, AI keys saved in plain text, AI tools that download and run code. Blanktick finds these and dozens of Windows settings attackers change, and now it can put them right.
+
+How fixing works:
+• Press Fix on a finding. Blanktick shows exactly what will change, any side effect, and whether Windows will ask for administrator permission. Nothing happens until you confirm.
+• Every change is recorded with the setting it replaced, and Recent fixes lets you undo it.
+• Where only you can make the change (like Tamper Protection), Blanktick opens the exact Windows page.
+• No one-click fix? Blanktick writes a ready-made question for your AI assistant to walk you through it.
 
 What it does:
+• Fixes 40+ problems with one click: firewall off, SMBv1, Windows Defender protections switched off, risky startup entries, hosts-file redirects, exposed AI model servers, Office macro settings and more
 • Bad AI: hijackable AI agents (prompt injection), exposed AI model servers, plaintext AI keys, which tools your AI assistant may run, AI tools that download code, Windows Recall
-• Your AI on your side: a read-only MCP server lets Claude or another agent explain your results and help you secure your PC. It can explain, never change anything
+• Your AI on your side: connect Claude or another AI agent. It can explain your results and, only if you switch it on in Settings, apply Blanktick's fixes for you. Admin changes still need your approval in Windows
 • Live protection (preview): flags AI assistants being driven to run commands, ransomware-style file changes, credential theft and programs beaconing out, while the app is open
-• Scan your whole PC: every file on every drive, using Windows' own Microsoft Defender engine. Nothing is moved or deleted; you get the list and decide
-• 75 Windows settings attackers change: firewall, Windows Security, updates, BitLocker, remote access, risky startup items and more
+• Scan your whole PC: every file on every drive, using Windows' own Microsoft Defender engine
 • Check a link before you open it, and check a password against a built-in list of breached passwords; nothing is sent anywhere
 
 When Blanktick can't check something, it says so, with a reason. If a scan doesn't finish, you get no score instead of a made-up one.
@@ -72,21 +80,24 @@ Private by design: Blanktick has no network code. Nothing is uploaded, there's n
 
 Blanktick works alongside Windows Security. Keep Windows Security switched on.
 
-**What's new in this version:** Offline network checks: spots a fake router on your network, hosts-file redirects, look-alike Wi-Fi networks and proxy scripts, without sending anything online. The scan now answers every check it can on Windows 11 instead of leaving some as "not checkable".
+**What's new in this version:** Blanktick now fixes what it finds. Press Fix on a finding to see exactly what will change, confirm, and it's done, with Undo in Recent fixes. 40+ automatic fixes, guided fixes for the rest, and a "Get help from an AI assistant" button when there's no one-click fix. Your AI agent can apply fixes too, but only if you switch that on in Settings. Text can now be selected and copied anywhere in the app.
 
 **Features (up to 20, ≤ 200 chars each):**
+- One-click fixes for 40+ security problems, each shown before it runs
+- Undo any fix from Recent fixes; every change is logged with what it replaced
+- Guided fixes open the exact Windows page when only you can make the change
 - Finds where bad AI can get into your PC: hijackable agents, exposed AI models, leaked AI keys
-- Read-only MCP server so your own AI agent can explain your results
+- Your AI agent can explain results and, if you allow it, apply fixes for you
+- Admin changes always go through the Windows permission prompt
 - Shows what it checked and what it couldn't check, each with a reason
 - 75 Windows security settings checked offline
 - Live protection preview for ransomware, credential theft and hacker remote control
 - Scans your whole PC: every file on every drive, with Microsoft Defender's engine
-- Read-only MCP server so your AI agent can explain your results
 - Link checker for look-alike and phishing addresses
 - Breached-password checker that never sends your password anywhere
 - No account, no ads, nothing uploaded
 
-**Search terms (max 7):** full pc scan, security scan, ransomware, phishing link checker, password checker, windows security check, offline security
+**Search terms (max 7):** fix security settings, security scan, ransomware, full pc scan, ai security, windows security check, offline security
 
 **Copyright:** © 2026 Blanktick
 
@@ -98,11 +109,16 @@ Blanktick works alongside Windows Security. Keep Windows Security switched on.
 5. `05-installed-software.png` — "Spot software past its security support"
 6. `03-live-protection.png` — "Live protection while the app is open"
 
-Screenshots come from the app's `--preview` mode (sample data, not a real machine).
+These still show 0.1.3 and no Fix buttons. A screenshot of a finding with its Fix control
+and of Recent fixes should be added before or soon after the 0.2.0 submission; take them
+from `--preview` mode (sample data, fixes refused there) so no real machine is shown.
 
-**Store logos:** `desktop/msix/Assets/` (already inside the package). Optional 1:1 box art 1080×1080: `design/social/avatar-1024x1024.png` scaled up, or skip.
+**Store logos:** `desktop/msix/Assets/` (already inside the package).
 
 ## 4. Claims kept out of the listing
 
-"Antivirus", "100% protection", "removes viruses", "replaces Windows Security", "blocks all".
-Live protection is described as a preview that runs while the app is open, because that is what the code does.
+"100% protection", "removes viruses", "replaces Windows Security", "blocks all", "fixes
+everything". Blanktick fixes settings from a fixed catalog (42 automatic, 16 guided); the
+"Have Defender deal with what it found" fix asks Defender to act, so removal is Defender's.
+Live protection is described as a preview that runs while the app is open, because that
+is what the code does. "AI can fix your PC" always carries "only if you switch it on".
