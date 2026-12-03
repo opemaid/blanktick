@@ -1,5 +1,6 @@
 package com.blanktick.desktop.ui
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -132,16 +133,46 @@ fun SettingsScreen(state: AppState) {
             }
         }
 
+        // ---- fixes --------------------------------------------------------
+        SectionHeader("Fixes")
+        Card {
+            Text(
+                "Findings that Blanktick can fix show a Fix button. You see what will change and " +
+                    "any side effect before anything happens; changes that need administrator " +
+                    "rights also show the Windows permission prompt. Every fix is logged with what " +
+                    "it replaced, and can be undone from Recent fixes on the dashboard.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = c.inkMuted
+            )
+            Hairline()
+            Choice(
+                label = "Let AI assistants apply fixes",
+                detail = "Off by default. When off, an assistant connected over MCP (Claude, for " +
+                    "example) can find problems and explain fixes, but cannot apply them. When on, " +
+                    "it can apply and undo fixes from Blanktick's fixed list — never anything else. " +
+                    "Fixes that need administrator rights still stop at the Windows prompt, so they " +
+                    "need you at the screen; per-user settings (Office macros, sign-in on wake, " +
+                    "startup entries in your account) can change without you. Every change it makes " +
+                    "is in Recent fixes, marked as made by an AI assistant.",
+                options = listOf("Off", "On"),
+                selectedIndex = if (settings.allowAiFixes) 1 else 0
+            ) { state.update { s -> s.copy(allowAiFixes = it == 1) } }
+        }
+
         // ---- the file -----------------------------------------------------
         SectionHeader("What Blanktick writes down")
         Card {
             Text(
-                "Blanktick writes at most two files. This one holds the preferences above and " +
+                "Blanktick writes at most three files. This one holds the preferences above and " +
                     "nothing else — no scan results, no scores, no findings, nothing identifying " +
-                    "this computer. The other is the scan history above — " +
+                    "this computer. The second is the scan history above — " +
                     (if (settings.keepHistory) "history is on, so each scan is added to it. "
                     else "history is off, so nothing is added; a file left from before stays until you delete it. ") +
-                    "Delete either at any time; the app starts again with defaults.",
+                    "The third, fixes.jsonl, exists only once a fix has been applied: it records " +
+                    "each change and the setting it replaced, so it can be undone. Fixes that " +
+                    "back up a file (the hosts file, a certificate) keep that copy under " +
+                    "ProgramData\\Blanktick\\backups. Delete any of them at any time; the app " +
+                    "starts again with defaults, but fixes in a deleted log can no longer be undone here.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = c.inkMuted
             )
@@ -214,7 +245,7 @@ private fun Choice(
                         color = if (selected) c.ink else c.surfaceSunk,
                         shape = shape,
                         modifier = Modifier.interactive(shape) { onSelect(i) }
-                    ) {
+                    ) { DisableSelection {
                         Text(
                             option,
                             style = MaterialTheme.typography.bodyMedium,
@@ -222,7 +253,7 @@ private fun Choice(
                             color = if (selected) c.paper else c.inkMuted,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
                         )
-                    }
+                    }}
                 }
             }
         }

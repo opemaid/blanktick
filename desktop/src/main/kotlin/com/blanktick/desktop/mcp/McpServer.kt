@@ -6,7 +6,14 @@ import com.blanktick.core.json.JsonValue
 import com.blanktick.desktop.collect.DesktopCollector
 import com.blanktick.desktop.collect.DesktopIntel
 import com.blanktick.desktop.collect.WindowsProbe
+import com.blanktick.desktop.Settings
 import com.blanktick.desktop.history.ScanHistory
+import com.blanktick.desktop.remediate.Actor
+import com.blanktick.desktop.remediate.FixCatalog
+import com.blanktick.desktop.remediate.FixJournal
+import com.blanktick.desktop.remediate.FixMode
+import com.blanktick.desktop.remediate.Remediator
+import com.blanktick.desktop.remediate.Target
 import java.time.LocalDate
 
 /**
@@ -21,20 +28,27 @@ import java.time.LocalDate
  * connected to — the desktop build's bytecode gate still forbids a networking
  * API anywhere in Blanktick's own classes, and it still passes.
  *
- * ## Why it is read-only, and why that matters more than usual
+ * ## What it may change, and who decides
  *
  * This app ships a rule, `DSK-AI-002`, that tells people an MCP entry lets a
- * model run commands on their machine and that it appears in none of the
- * startup locations anything else checks. Shipping an MCP server after writing
- * that would be indefensible unless this one is exactly what the app claims to
- * be: **it reports, and it changes nothing.**
+ * model run commands on their machine. Until 0.1.4 this server answered that by
+ * changing nothing at all. It can now apply fixes, so the promise is narrower
+ * and has to be kept exactly:
  *
- * So every tool below is a question. There is no tool that fixes a finding,
- * changes a setting, deletes a file, or quarantines anything — not because it
- * would be hard, but because a model acting on a security report without a
- * person in the loop is a worse idea than any problem it would solve. The user
- * decides and acts; that has been true of this app since the first commit and
- * an automation surface is not a reason to stop.
+ * - Every tool is a question **except** `blanktick_fix_apply` and
+ *   `blanktick_fix_undo`. [McpServerTest] pins that list; a new tool that
+ *   changes the machine fails the build until someone adds it there on purpose.
+ * - Those two refuse, before running anything, unless the person turned on
+ *   "Let AI assistants apply fixes" in Settings. It is off by default. The
+ *   assistant cannot turn it on: there is no tool for it.
+ * - A fix needing administrator rights stops at Windows' own UAC prompt, so an
+ *   assistant can never make an admin change with nobody at the screen.
+ * - There is no general "run this" tool. A fix is chosen by id from a fixed
+ *   catalog of reviewed scripts; arguments only pick *which* finding, and the
+ *   finding's values reach the script as quoted literals, never as code.
+ * - Everything applied is logged with what it replaced, and can be undone.
+ *
+ * See [com.blanktick.desktop.remediate.Remediation] for the full design.
  *
  * ## The one rule of a stdio server
  *
@@ -45,7 +59,10 @@ import java.time.LocalDate
  */
 class McpServer(
     private val input: java.io.BufferedReader = System.`in`.bufferedReader(),
-    private val output: java.io.Writer = System.out.writer()
+    private val output: java.io.Writer = System.out.writer(),
+    /** Read on every fix call, so turning the setting off in the app takes effect at once. */
+    private val settings: () -> Settings = { Settings.load() },
+    private val journal: java.io.File = FixJournal.file()
 ) {
 
     /**
@@ -110,11 +127,18 @@ class McpServer(
                     "version" to Json.str("1.0.0")
                 ),
                 "instructions" to Json.str(
-                    "Blanktick is a read-only security surface for surveying THIS computer: you " +
-                        "query, you reason, you recommend — the user decides and acts. Nothing " +
-                        "here changes a setting, removes a file, or fixes a finding, by design; " +
-                        "if you conclude something should be changed, tell the user what and why, " +
-                        "and let them do it.\n\n" +
+                    "Blanktick surveys THIS computer's security and can fix what it finds. You " +
+                        "query, reason and recommend. Fixing has rules: blanktick_fixes lists the " +
+                        "fixes available for the current findings; blanktick_fix_preview shows " +
+                        "exactly what one would change, including the script; blanktick_fix_apply " +
+                        "applies one and blanktick_fix_undo reverts one, but ONLY if the user has " +
+                        "turned on 'Let AI assistants apply fixes' in Blanktick's Settings - " +
+                        "otherwise they refuse, and you should describe the fix for the user to " +
+                        "apply from the Blanktick window. Before applying, tell the user what will " +
+                        "change and any side effect the preview lists. Fixes that need admin show " +
+                        "a Windows prompt the user must accept. A fix is not proof: run " +
+                        "blanktick_scan with refresh=true afterwards and report whether the finding " +
+                        "is actually gone.\n\n" +
                         "To survey the machine: call blanktick_coverage first to learn what can " +
                         "and cannot be checked here; blanktick_scan for a full posture read (about " +
                         "100s) or blanktick_history / blanktick_search / blanktick_changes to read " +
@@ -237,6 +261,76 @@ class McpServer(
                         ),
                         "required" to Json.arr(listOf(Json.str("path")))
                     )
+                ),
+                tool(
+                    "blanktick_fixes",
+                    "List the fixes Blanktick can apply or guide for the findings of the most recent " +
+                        "scan this session (runs a scan first if there is none). For each: the finding " +
+                        "key, the fix id, whether it needs administrator rights, whether it can be " +
+                        "undone, and whether AI-applied fixes are currently allowed. Read-only.",
+                    Json.obj("type" to Json.str("object"), "properties" to Json.obj())
+                ),
+                tool(
+                    "blanktick_fix_preview",
+                    "Show exactly what a fix would change for one finding: description, side effects, " +
+                        "and the full PowerShell script (and its undo). Runs nothing. Read-only.",
+                    Json.obj(
+                        "type" to Json.str("object"),
+                        "properties" to Json.obj(
+                            "fix" to Json.obj(
+                                "type" to Json.str("string"),
+                                "description" to Json.str("A fix id from blanktick_fixes, e.g. smb1-off")
+                            ),
+                            "finding" to Json.obj(
+                                "type" to Json.str("string"),
+                                "description" to Json.str("The finding key from blanktick_fixes, e.g. DSK-NET-003#smb1")
+                            )
+                        ),
+                        "required" to Json.arr(listOf(Json.str("fix"), Json.str("finding")))
+                    )
+                ),
+                tool(
+                    "blanktick_fix_apply",
+                    "Apply one fix to one finding. CHANGES THIS COMPUTER. Refuses unless the user has " +
+                        "turned on 'Let AI assistants apply fixes' in Blanktick Settings. Admin fixes " +
+                        "show a Windows UAC prompt the user must accept. Tell the user what will change " +
+                        "before calling it, and run blanktick_scan refresh=true afterwards to verify.",
+                    Json.obj(
+                        "type" to Json.str("object"),
+                        "properties" to Json.obj(
+                            "fix" to Json.obj(
+                                "type" to Json.str("string"),
+                                "description" to Json.str("A fix id from blanktick_fixes, e.g. smb1-off")
+                            ),
+                            "finding" to Json.obj(
+                                "type" to Json.str("string"),
+                                "description" to Json.str("The finding key from blanktick_fixes, e.g. DSK-NET-003#smb1")
+                            )
+                        ),
+                        "required" to Json.arr(listOf(Json.str("fix"), Json.str("finding")))
+                    )
+                ),
+                tool(
+                    "blanktick_fix_undo",
+                    "Revert a fix applied earlier, by its log id from blanktick_fix_log. CHANGES THIS " +
+                        "COMPUTER. Same permission rule as blanktick_fix_apply.",
+                    Json.obj(
+                        "type" to Json.str("object"),
+                        "properties" to Json.obj(
+                            "entry" to Json.obj(
+                                "type" to Json.str("string"),
+                                "description" to Json.str("The log id shown by blanktick_fix_log")
+                            )
+                        ),
+                        "required" to Json.arr(listOf(Json.str("entry")))
+                    )
+                ),
+                tool(
+                    "blanktick_fix_log",
+                    "List every fix applied with Blanktick on this computer (by the user or an " +
+                        "assistant), newest first, with log ids and whether each can still be undone. " +
+                        "Read-only.",
+                    Json.obj("type" to Json.str("object"), "properties" to Json.obj())
                 )
             )
         )
@@ -269,6 +363,11 @@ class McpServer(
                     )
                 }
                 "blanktick_netlog" -> netlogText(args?.get("path")?.asString)
+                "blanktick_fixes" -> fixesText()
+                "blanktick_fix_preview" -> previewText(args)
+                "blanktick_fix_apply" -> return applyFix(id, args)
+                "blanktick_fix_undo" -> return undoFix(id, args)
+                "blanktick_fix_log" -> FixJournal.render(FixJournal.all(journal))
                 else -> return error(id, -32602, "Unknown tool: $name")
             }
             success(id, content(text, isError = false))
@@ -322,6 +421,105 @@ class McpServer(
                 sinceEpochMillis = since
             )
         )
+    }
+
+    // ------------------------------------------------------------ remediation
+
+    private fun aiAllowedLine(): String =
+        if (settings().allowAiFixes) "AI-applied fixes: ALLOWED by the user (admin fixes still show a Windows prompt)."
+        else "AI-applied fixes: NOT allowed. Describe fixes to the user; they can apply them in the Blanktick " +
+            "window, or turn on 'Let AI assistants apply fixes' in Settings."
+
+    private fun fixesText(): String = buildString {
+        val findings = report(refresh = false).result.actionableFindings
+        appendLine(aiAllowedLine())
+        appendLine()
+        var any = false
+        for (sf in findings) {
+            val t = Target.of(sf.finding)
+            val fixes = Remediator.fixesFor(t)
+            if (fixes.isEmpty()) continue
+            any = true
+            appendLine("${t.key}  [${sf.finding.severity}]  ${sf.finding.title}")
+            for (f in fixes) {
+                val tags = buildList {
+                    add(if (f.mode == FixMode.GUIDED) "guided: opens a page, changes nothing" else "automatic")
+                    if (f.mode == FixMode.AUTOMATIC) add(if (f.needsAdmin(t)) "needs admin (UAC prompt)" else "no admin")
+                    if (f.mode == FixMode.AUTOMATIC) add(if (f.reversible) "undoable" else "NOT undoable")
+                    if (f.needsRestart) add("restart needed")
+                }
+                appendLine("    fix=${f.id}  ${f.title}  (${tags.joinToString(", ")})")
+            }
+        }
+        if (!any) appendLine("No fixes are available for the current findings. Their written remediation still applies.")
+        val without = findings.count { Remediator.fixesFor(Target.of(it.finding)).isEmpty() }
+        if (without > 0) appendLine("\n$without finding(s) have no fix in Blanktick yet; use their written remediation.")
+    }
+
+    /** Resolves a (fix, finding) pair against the current scan. Errors are messages for the model. */
+    private fun resolve(args: JsonValue?): Pair<com.blanktick.desktop.remediate.Fix, Target> {
+        val fixId = args?.get("fix")?.asString ?: throw IllegalArgumentException("'fix' is required")
+        val key = args.get("finding")?.asString ?: throw IllegalArgumentException("'finding' is required")
+        val fix = FixCatalog.byId(fixId) ?: throw IllegalArgumentException("no fix called $fixId; call blanktick_fixes")
+        val finding = report(refresh = false).result.actionableFindings.map { it.finding }.firstOrNull { it.key == key }
+            ?: throw IllegalArgumentException("no finding $key in the current scan; call blanktick_fixes")
+        val t = Target.of(finding)
+        if (!fix.matches(t)) throw IllegalArgumentException("fix $fixId does not apply to $key")
+        return fix to t
+    }
+
+    private fun previewText(args: JsonValue?): String {
+        val (fix, t) = resolve(args)
+        return buildString {
+            appendLine("FIX ${fix.id}: ${fix.title}")
+            appendLine("for ${t.key}: ${t.title}")
+            appendLine()
+            appendLine("What changes: ${fix.whatChanges}")
+            fix.sideEffects?.let { appendLine("Side effects: $it") }
+            if (fix.mode == FixMode.AUTOMATIC) {
+                appendLine("Administrator rights: ${if (fix.needsAdmin(t)) "yes - Windows will show a UAC prompt" else "no"}")
+                appendLine("Undo: ${if (fix.reversible) "available" else "not available - ${fix.notReversibleWhy}"}")
+            }
+            if (fix.needsRestart) appendLine("Restart: needed for it to take effect")
+            appendLine(aiAllowedLine())
+            appendLine()
+            appendLine("---- script ----")
+            append(Remediator.preview(fix, t))
+        }
+    }
+
+    private fun resultContent(id: JsonValue, r: com.blanktick.desktop.remediate.FixResult): JsonValue {
+        val text = buildString {
+            appendLine("${r.status}: ${r.message}")
+            if (r.before.isNotEmpty()) appendLine("before: " + r.before.entries.joinToString(", ") { "${it.key}=${it.value}" })
+            if (r.after.isNotEmpty()) appendLine("after:  " + r.after.entries.joinToString(", ") { "${it.key}=${it.value}" })
+            r.journalId?.let { appendLine("log id: $it") }
+            if (r.changedSomething) appendLine("Now run blanktick_scan with refresh=true and report whether the finding is gone.")
+        }
+        val isError = r.status == com.blanktick.desktop.remediate.FixStatus.FAILED ||
+            r.status == com.blanktick.desktop.remediate.FixStatus.REFUSED
+        return success(id, content(text, isError = isError))
+    }
+
+    private fun applyFix(id: JsonValue, args: JsonValue?): JsonValue {
+        // The gate comes first, before a scan or a lookup, so a refused call
+        // costs nothing and reveals nothing it did not need to.
+        if (!settings().allowAiFixes) return success(id, content(Remediator.AI_DISABLED_MESSAGE, isError = true))
+        val (fix, t) = try {
+            resolve(args)
+        } catch (e: IllegalArgumentException) {
+            return success(id, content("Blanktick could not do that: ${e.message}.", isError = true))
+        }
+        cachedScan = null // whatever happens next, the cached scan no longer describes the machine
+        return resultContent(id, Remediator.apply(fix, t, Actor.AI, settings(), journal))
+    }
+
+    private fun undoFix(id: JsonValue, args: JsonValue?): JsonValue {
+        if (!settings().allowAiFixes) return success(id, content(Remediator.AI_DISABLED_MESSAGE, isError = true))
+        val entry = args?.get("entry")?.asString
+            ?: return success(id, content("Blanktick could not do that: 'entry' is required.", isError = true))
+        cachedScan = null
+        return resultContent(id, Remediator.undo(entry, Actor.AI, settings(), journal))
     }
 
     // ------------------------------------------------------------- the work

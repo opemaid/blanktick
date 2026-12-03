@@ -31,6 +31,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -80,11 +87,34 @@ fun BlanktickApp(state: AppState) {
         hoverColor = c.inkMuted.copy(alpha = 0.85f)
     )
 
-    CompositionLocalProvider(LocalScrollbarStyle provides scrollbar) {
+    CompositionLocalProvider(LocalScrollbarStyle provides scrollbar, LocalFixActions provides state) {
     Surface(Modifier.fillMaxSize(), color = c.paper) {
         Row(Modifier.fillMaxSize()) {
             NavRail(current = screen, onSelect = state::show)
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            // Every screen's text can be selected and copied. Clickable things
+            // (buttons, tiles, chips, options) opt out with DisableSelection
+            // inside themselves, or a press on their label would start a
+            // selection instead of the click.
+            // Keyed by screen: one container across navigation kept the old
+            // screen's selection alive and blocked selecting on the new one.
+            Box(Modifier.weight(1f).fillMaxHeight()) { androidx.compose.runtime.key(screen) {
+                // Ctrl+A / Ctrl+C reach the selection only while it has keyboard
+                // focus, which it otherwise gets only after a click on text.
+                // Each screen hands it focus on arrival, so Ctrl+A works at once.
+                val selectFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { selectFocus.requestFocus() } }
+                val selectAll = androidx.compose.runtime.remember { SelectAllHandle() }
+                androidx.compose.foundation.text.selection.SelectionContainer(
+                    Modifier.focusRequester(selectFocus).onKeyEvent { e ->
+                        // Bubbles here only if nothing below used it: a text
+                        // field keeps its own Ctrl+A.
+                        if (e.type == KeyEventType.KeyDown && e.isCtrlPressed && e.key == Key.A) {
+                            runCatching { selectFocus.requestFocus() }
+                            selectAll.selectAll()
+                        } else false
+                    }
+                ) {
+                CaptureSelectionRegistrar(selectAll)
                 when (screen) {
                     Screen.SCAN -> ScanScreen(state)
                     Screen.FULL_SCAN -> FullScanScreen(state)
@@ -100,7 +130,7 @@ fun BlanktickApp(state: AppState) {
                     Screen.SETTINGS -> SettingsScreen(state)
                     Screen.ABOUT -> AboutScreen(state)
                 }
-            }
+            } } }
         }
     }
     }
@@ -280,7 +310,7 @@ private fun FirstRun(state: AppState) {
         Promise("Your passwords are checked against a list built into the app. Nothing is sent, not even a hash.")
         Promise("Findings never leave this computer.")
         Promise("No analytics, no crash reporting, no third-party services.")
-        Promise("Blanktick never changes a setting. It tells you what to change and you decide.")
+        Promise("Blanktick changes a setting only when you press Fix, shows what will change first, and can undo it.")
 
         state.os?.let {
             Text(

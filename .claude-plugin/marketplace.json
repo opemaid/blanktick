@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "blanktick",
-      "description": "Read-only security posture of this Windows PC over MCP: scan, raw facts, coverage, scan history. Every tool is a question; nothing on the machine is changed.",
+      "description": "Security posture of this Windows PC over MCP (scan, raw facts, coverage, history) plus fixes from Blanktick's reviewed catalog, which an assistant may apply only if you allow it in Blanktick's Settings.",
       "category": "security",
       "source": "./plugins/blanktick",
       "homepage": "https://blanktick.org"

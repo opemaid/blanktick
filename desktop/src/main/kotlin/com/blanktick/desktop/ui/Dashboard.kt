@@ -1,5 +1,6 @@
 package com.blanktick.desktop.ui
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -343,7 +344,7 @@ private fun Disclosure(
                     .padding(vertical = BlanktickTokens.Space.s1),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
-            ) {
+            ) { DisableSelection {
                 Text(
                     title,
                     style = MaterialTheme.typography.bodyLarge,
@@ -355,7 +356,7 @@ private fun Disclosure(
                     Spacer(Modifier.width(BlanktickTokens.Space.s2))
                     Text(if (open) "−" else "+", style = LedgerNumberStyle, color = c.inkMuted)
                 }
-            }
+            }}
             Text(summary, style = MaterialTheme.typography.bodyLarge, color = c.inkMuted)
             if (open) {
                 Spacer(Modifier.height(BlanktickTokens.Space.s3))

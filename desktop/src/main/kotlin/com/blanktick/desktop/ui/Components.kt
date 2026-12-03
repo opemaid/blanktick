@@ -1,5 +1,6 @@
 package com.blanktick.desktop.ui
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.VerticalScrollbar
@@ -38,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -302,7 +304,7 @@ fun PrimaryButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
             .hoverable(source, enabled)
             .heightIn(min = 48.dp)
             .interactive(shape, enabled, onClick)
-    ) {
+    ) { DisableSelection {
         Box(
             Modifier.padding(horizontal = 28.dp, vertical = 14.dp),
             contentAlignment = Alignment.Center
@@ -317,7 +319,7 @@ fun PrimaryButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
                 }
             )
         }
-    }
+    }}
 }
 
 @Composable
@@ -334,7 +336,7 @@ fun SecondaryButton(label: String, enabled: Boolean = true, onClick: () -> Unit)
             .hoverable(source, enabled)
             .heightIn(min = 48.dp)
             .interactive(shape, enabled, onClick)
-    ) {
+    ) { DisableSelection {
         Box(
             Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
             contentAlignment = Alignment.Center
@@ -345,7 +347,7 @@ fun SecondaryButton(label: String, enabled: Boolean = true, onClick: () -> Unit)
                 color = if (enabled) c.ink else c.inkFaint
             )
         }
-    }
+    }}
 }
 
 // --------------------------------------------------------------- finding card
@@ -371,9 +373,14 @@ fun SecondaryButton(label: String, enabled: Boolean = true, onClick: () -> Unit)
  *    the temptation to refuse. They are `bodyLarge` (16sp) now.
  */
 /**
- * @param onClick when set, the whole card is a link (to the policy page) and its
- *   text is not selectable — a SelectionContainer consumes the press that the
- *   click needs. Where there is nowhere to go, the text stays selectable.
+ * @param onClick when set, the card shows a "View rule in policy" link.
+ *
+ * The text is ALWAYS selectable. It used to be the other way round: the whole
+ * card was the link, and because a SelectionContainer consumes the press a
+ * click needs, every linked card (the dashboard, Threats) could not be copied
+ * from at all. People need to paste a finding into a search, a ticket or an
+ * assistant, so the link is its own target now, and a Copy button takes the
+ * whole finding in one go.
  */
 @Composable
 fun FindingCard(scored: ScoredFinding, onClick: (() -> Unit)? = null) {
@@ -381,6 +388,8 @@ fun FindingCard(scored: ScoredFinding, onClick: (() -> Unit)? = null) {
     val f = scored.finding
     val severityColor = c.forSeverity(f.severity)
     val shape = RoundedCornerShape(BlanktickTokens.Radius.lg)
+    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by androidx.compose.runtime.remember(f.key) { androidx.compose.runtime.mutableStateOf(false) }
 
     val (source, hovered) = rememberHoverState()
     val lift by animateDpAsState(
@@ -389,43 +398,12 @@ fun FindingCard(scored: ScoredFinding, onClick: (() -> Unit)? = null) {
         label = "lift"
     )
 
-    val body: @Composable () -> Unit = {
-        Column(
-            Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(BlanktickTokens.Space.s2)
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                SeverityChip(f.severity)
-                if (scored.deduction > 0) {
-                    Text("−${scored.deduction}", style = LedgerNumberStyle, color = c.inkMuted)
-                }
-            }
-            Text(
-                f.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = c.ink
-            )
-            Text(f.detail, style = MaterialTheme.typography.bodyLarge, color = c.inkMuted)
-            Text(
-                f.remediation,
-                style = MaterialTheme.typography.bodyLarge,
-                color = c.kelp,
-                fontWeight = FontWeight.SemiBold
-            )
-            if (onClick != null) {
-                Text("View rule in policy →", style = MaterialTheme.typography.labelMedium, color = c.inkFaint)
-            }
-        }
-    }
-
     Surface(
         color = c.surface,
         shape = shape,
         modifier = Modifier
             .fillMaxWidth()
             .hoverable(source)
-            .then(if (onClick != null) Modifier.interactive(shape, onClick = onClick) else Modifier)
             .blanktickElevation(
                 if (hovered) BlanktickTokens.Elevation.raised else BlanktickTokens.Elevation.rest,
                 shape
@@ -443,9 +421,68 @@ fun FindingCard(scored: ScoredFinding, onClick: (() -> Unit)? = null) {
                         RoundedCornerShape(topStart = BlanktickTokens.Radius.lg, bottomStart = BlanktickTokens.Radius.lg)
                     )
             )
-            if (onClick == null) SelectionContainer { body() } else body()
+            Column(
+                Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(BlanktickTokens.Space.s2)
+            ) {
+                SelectionContainer {
+                    Column(verticalArrangement = Arrangement.spacedBy(BlanktickTokens.Space.s2)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            SeverityChip(f.severity)
+                            if (scored.deduction > 0) {
+                                Text("−${scored.deduction}", style = LedgerNumberStyle, color = c.inkMuted)
+                            }
+                        }
+                        Text(
+                            f.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = c.ink
+                        )
+                        Text(f.detail, style = MaterialTheme.typography.bodyLarge, color = c.inkMuted)
+                        Text(
+                            f.remediation,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = c.kelp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+                FixBar(f)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(BlanktickTokens.Space.s3),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextLink(if (copied) "Copied" else "Copy") {
+                        clip.setText(
+                            androidx.compose.ui.text.AnnotatedString(
+                                "${f.title} [${f.key}, ${f.severity}]\n\n${f.detail}\n\nWhat to do: ${f.remediation}"
+                            )
+                        )
+                        copied = true
+                    }
+                    if (onClick != null) TextLink("View rule in policy →", onClick)
+                }
+            }
         }
     }
+}
+
+/** A small clickable label, for secondary actions that should not look like buttons. */
+@Composable
+private fun TextLink(label: String, onClick: () -> Unit) {
+    val c = LocalBlanktickColors.current
+    val shape = RoundedCornerShape(BlanktickTokens.Radius.sm)
+    val (source, hovered) = rememberHoverState()
+    DisableSelection { Text(
+        label,
+        style = MaterialTheme.typography.labelMedium,
+        color = if (hovered) c.kelp else c.inkFaint,
+        modifier = Modifier
+            .hoverable(source)
+            .interactive(shape, onClick = onClick)
+            .padding(vertical = 6.dp, horizontal = 2.dp)
+    ) }
 }
 
 /**

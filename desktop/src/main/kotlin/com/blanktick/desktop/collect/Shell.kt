@@ -26,11 +26,12 @@ import java.util.concurrent.TimeUnit
  * 3. **The binary is named absolutely.** See [resolve]. This is the difference
  *    between reading the operating system and reading whatever an attacker put
  *    on `PATH`.
- * 4. **Read-only by construction.** Every command used is an interrogation —
- *    `netsh advfirewall show`, `sfc /verifyonly`-class queries, `systemsetup
- *    -get…`. Blanktick never changes a setting; it tells the user what to change and
- *    lets them do it, because a security tool that silently reconfigures a
- *    machine is a security tool nobody can audit.
+ * 4. **Scanning is read-only by construction.** Every command the scan uses is an
+ *    interrogation — `netsh advfirewall show`, `sfc /verifyonly`-class queries,
+ *    `systemsetup -get…`. Changing a setting happens only in the separate
+ *    `remediate` package, on an explicit Fix, logged and undoable — never as a
+ *    side effect of scanning, because a security tool that silently reconfigures
+ *    a machine is a security tool nobody can audit.
  * 5. **Bounded, and bounded for real.** See [drain]: a timeout that can be
  *    evaded by a chatty subprocess is not a timeout.
  * 6. **Failure is `null`, never a default.** A command that is missing, times

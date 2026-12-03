@@ -32,7 +32,7 @@ reg = {
     "name": mcpb["name"],
     "display_name": mcpb["display_name"],
     "version": mcpb["version"],
-    "description": "Ask your AI assistant how secure this PC is, and get answers read off the machine. Read-only and offline.",
+    "description": "Ask your AI assistant how secure this PC is, get answers read off the machine, and fix what it finds with your permission. Offline.",
     "long_description": mcpb["long_description"].replace("Claude recommends", "your assistant recommends"),
     "author": mcpb["author"],
     "homepage": mcpb["homepage"],

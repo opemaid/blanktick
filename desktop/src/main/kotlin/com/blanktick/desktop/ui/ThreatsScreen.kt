@@ -1,5 +1,6 @@
 package com.blanktick.desktop.ui
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -188,7 +189,7 @@ private fun SeverityTile(modifier: Modifier, severity: Severity, count: Int, onC
         modifier.hoverable(source, enabled).interactive(shape, enabled, onClick),
         color = if (hovered && enabled) c.kelpTint else c.surfaceSunk,
         shape = shape
-    ) {
+    ) { DisableSelection {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(severityLabel(severity), style = MaterialTheme.typography.labelMedium, color = c.inkMuted)
             Text(
@@ -197,7 +198,7 @@ private fun SeverityTile(modifier: Modifier, severity: Severity, count: Int, onC
                 color = tone
             )
         }
-    }
+    }}
 }
 
 @Composable
@@ -335,7 +336,7 @@ private fun LevelTile(modifier: Modifier, level: LevelSummary, showCounts: Boole
         modifier.hoverable(source).interactive(shape, onClick = onClick),
         color = if (hovered) c.kelpTint else c.surfaceSunk,
         shape = shape
-    ) {
+    ) { DisableSelection {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -369,7 +370,7 @@ private fun LevelTile(modifier: Modifier, level: LevelSummary, showCounts: Boole
                 color = c.inkMuted
             )
         }
-    }
+    }}
 }
 
 /**
