@@ -1597,6 +1597,25 @@ internal object WindowsProbe {
             Emit 'av.cfa' ${'$'}mpp.EnableControlledFolderAccess
           }
         }
+        # Attack surface reduction rules. Get-MpPreference returns nothing for
+        # them to a non-admin, which looks exactly like "none configured", so
+        # the registry is read instead: the local key is world-readable
+        # (measured on Windows 11), and the policy key wins when present.
+        # 'asr.read' is emitted only when a key was actually opened, so an
+        # unreadable machine reports "not checkable", never "off".
+        try {
+          ${'$'}asrRead = ${'$'}false
+          foreach (${'$'}k in @('HKLM:\SOFTWARE\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules',
+                             'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules')) {
+            if (-not (Test-Path -LiteralPath ${'$'}k)) { continue }
+            ${'$'}item = Get-Item -LiteralPath ${'$'}k -ErrorAction Stop
+            ${'$'}asrRead = ${'$'}true
+            foreach (${'$'}n in ${'$'}item.GetValueNames()) {
+              Emit 'asr.rule' (San ("{0}={1}" -f ${'$'}n, ${'$'}item.GetValue(${'$'}n)))
+            }
+          }
+          if (${'$'}asrRead) { Emit 'asr.read' 'True' }
+        } catch { }
         # IsActive is the signal, and it had to be measured to find that out.
         # ActionSuccess reads True even for detections whose status says the
         # action failed, so a rule built on it could never fire. Get-MpThreat

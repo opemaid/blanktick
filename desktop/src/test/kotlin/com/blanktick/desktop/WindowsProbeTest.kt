@@ -227,7 +227,7 @@ class WindowsProbeTest {
                 "hard.smbInsecureGuest", "hard.smbServerSign", "hard.netbiosAdapters",
                 "hard.spooler", "hard.sharedPrinters", "acct.lockoutThreshold",
                 "acct.builtinAdminEnabled", "svc.unquoted", "svc.unquotedRead",
-                "av.pua", "av.cfa",
+                "av.pua", "av.cfa", "asr.read", "asr.rule",
                 "av.antispyware", "av.behaviorMonitor", "av.defenderPresent",
                 "av.exclusion", "av.exclusionsReadable", "av.ioavProtection",
                 "av.networkInspection", "av.realtimeEnabled", "av.registered",

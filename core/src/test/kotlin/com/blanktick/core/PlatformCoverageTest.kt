@@ -22,10 +22,10 @@ class PlatformCoverageTest {
 
     @Test
     fun `rule counts match what we publish`() {
-        assertEquals(92, DefaultRules.COUNT, "total rule count changed — update README and web/")
+        assertEquals(93, DefaultRules.COUNT, "total rule count changed — update README and web/")
         assertEquals(29, DefaultRules.countFor(Platform.ANDROID))
         assertEquals(15, DefaultRules.countFor(Platform.IOS), "rules iOS is even allowed to attempt")
-        assertEquals(75, DefaultRules.countFor(Platform.DESKTOP))
+        assertEquals(76, DefaultRules.countFor(Platform.DESKTOP))
     }
 
     /**
@@ -53,21 +53,21 @@ class PlatformCoverageTest {
         val desktop = scanner.scan(Snapshots.healthyDesktop()).result
 
         assertEquals(29, android.checksRun)
-        assertEquals(63, android.checksSkipped, "the 63 rules that do not run on Android")
-        assertEquals(92, android.checksRun + android.checksSkipped)
+        assertEquals(64, android.checksSkipped, "the 64 rules that do not run on Android")
+        assertEquals(93, android.checksRun + android.checksSkipped)
 
         // Three of the fifteen iOS-eligible rules still skip, because iOS
         // cannot supply their inputs even though the rule is not gated by
         // platform: the patch-level table, the DNS list and the Wi-Fi gateway
         // history are all null there.
         assertEquals(12, ios.checksRun)
-        assertEquals(80, ios.checksSkipped)
-        assertEquals(92, ios.checksRun + ios.checksSkipped)
+        assertEquals(81, ios.checksSkipped)
+        assertEquals(93, ios.checksRun + ios.checksSkipped)
 
-        // 75 eligible, minus SIP which does not exist off macOS.
-        assertEquals(74, desktop.checksRun)
+        // 76 eligible, minus SIP which does not exist off macOS.
+        assertEquals(75, desktop.checksRun)
         assertEquals(18, desktop.checksSkipped)
-        assertEquals(92, desktop.checksRun + desktop.checksSkipped)
+        assertEquals(93, desktop.checksRun + desktop.checksSkipped)
     }
 
     @Test

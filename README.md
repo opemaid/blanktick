@@ -75,7 +75,7 @@ What it does not do: delete or quarantine anything, block every attack, or repla
 Windows Security. The live rules run while the app is open and flag by default; they
 stop a process only if you turn that on.
 
-The rest of this README covers the other half (the whole-PC scan, the 75 Windows
+The rest of this README covers the other half (the whole-PC scan, the 76 Windows
 settings checks) and the design rule behind all of it: **"not checked" is a result.**
 When Blanktick can't look at something, it says so instead of showing a green tick.
 
@@ -185,14 +185,14 @@ its root, to Microsoft Defender's engine (`MpCmdRun -Scan -ScanType 3
 from the score because a full drive takes 30 minutes to hours. Without Defender
 it says nothing was scanned rather than calling the PC clean.
 
-**92 checks in total.** Coverage per platform, measured by `PlatformCoverageTest`
+**93 checks in total.** Coverage per platform, measured by `PlatformCoverageTest`
 rather than estimated:
 
 | Platform | Eligible | Run on an *idealised* device | Not checkable |
 |---|---|---|---|
-| Android | 29 | 29 | 63 (rules with no Android equivalent) |
-| iPhone | 15 | 12 | 80 |
-| Desktop | 75 | 74 | 18 |
+| Android | 29 | 29 | 64 (rules with no Android equivalent) |
+| iPhone | 15 | 12 | 81 |
+| Desktop | 76 | 75 | 18 |
 
 Those are fixture numbers — a device that answers every question it can. **A real
 machine answers fewer.** On the development laptop (Windows 11 Home, standard user,
@@ -412,7 +412,7 @@ offline phishing-link checker.
 core/                Pure Kotlin/JVM · no I/O · no Android · no network
   model/             DeviceSnapshot, DesktopFacts, Finding, Severity, Category
   scoring/           ScoringEngine + ScoringPolicy  (the normative one)
-  rules/             92 rules, stable IDs, platform-gated
+  rules/             93 rules, stable IDs, platform-gated
   filters/           BloomFilter, SortedHashSet64, Hashing
   analysis/          UrlAnalyzer, Punycode, Confusables, PublicSuffix, ExifGps
 app/                 Android · Compose · collectors only

@@ -90,7 +90,7 @@ Blanktick works alongside Windows Security. Keep Windows Security switched on.
 - Your AI agent can explain results and, if you allow it, apply fixes for you
 - Admin changes always go through the Windows permission prompt
 - Shows what it checked and what it couldn't check, each with a reason
-- 75 Windows security settings checked offline
+- 76 Windows security settings checked offline
 - Live protection preview for ransomware, credential theft and hacker remote control
 - Scans your whole PC: every file on every drive, with Microsoft Defender's engine
 - Link checker for look-alike and phishing addresses

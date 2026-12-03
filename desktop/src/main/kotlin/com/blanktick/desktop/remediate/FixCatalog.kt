@@ -234,6 +234,14 @@ object FixCatalog {
             timeoutSeconds = 600
         ),
         Fix(
+            id = "asr-standard-on", ruleId = "DSK-ASR-001",
+            title = "Switch on Microsoft's standard attack blockers",
+            whatChanges = "Turns on three Microsoft Defender attack surface reduction rules in Block mode: password " +
+                "theft from LSASS, vulnerable signed drivers, and WMI-subscription persistence.",
+            sideEffects = "Microsoft recommends these for every PC; rarely, an old tool is blocked and Windows Security says so.",
+            verify = mapOf("blocking" to "3")
+        ),
+        Fix(
             id = "exploit-mitigations-on", verify = mapOf("off" to ""), ruleId = "DSK-EXP-001",
             title = "Turn exploit protection back on",
             whatChanges = "Sets each system-wide exploit mitigation that is explicitly off back to its default (on).",

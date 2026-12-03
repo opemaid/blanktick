@@ -680,6 +680,13 @@ internal class WindowsCollector internal constructor(
             // 2 = audit mode, which logs but blocks nothing: not "on".
             unwantedAppBlocking = int("av.pua")?.let { it == 1 },
             controlledFolderAccess = int("av.cfa")?.let { it == 1 || it == 3 },
+            // Policy is listed after local by the probe, so for a rule set in both
+            // the policy value (which Windows enforces) is the one kept.
+            asrBlockingRules = if (one("asr.read") == null) null
+            else all("asr.rule").orEmpty()
+                .mapNotNull { r -> r.split('=', limit = 2).takeIf { it.size == 2 } }
+                .associate { (id, action) -> id.trim().lowercase() to action.trim() }
+                .filterValues { it == "1" || it == "6" }.keys,
             // Almost always null on Windows: the exclusion list needs
             // administrator rights, and Blanktick does not ask for them. Reported as
             // a blind spot rather than as "no exclusions are configured".

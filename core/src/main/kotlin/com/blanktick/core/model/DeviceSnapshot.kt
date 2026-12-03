@@ -843,7 +843,12 @@ data class AntivirusPosture(
     /** Blocking of potentially unwanted apps (adware, bundleware). Stock on Windows 11: on. */
     val unwantedAppBlocking: Boolean? = null,
     /** Controlled folder access (ransomware protection). Stock: off. */
-    val controlledFolderAccess: Boolean? = null
+    val controlledFolderAccess: Boolean? = null,
+    /**
+     * Attack surface reduction rule GUIDs (lower-case) set to Block (1) or Warn (6).
+     * Empty = readable and none on (stock); null = the rule keys could not be read.
+     */
+    val asrBlockingRules: Set<String>? = null
 )
 
 /**

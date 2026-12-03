@@ -320,6 +320,7 @@ object Snapshots {
                 // is a permanent blind spot rather than an empty list.
                 exclusionPaths = null,
                 unwantedAppBlocking = true,
+                asrBlockingRules = com.blanktick.core.rules.BaselineRules.STANDARD_ASR.keys,
                 controlledFolderAccess = true
             )
         ),

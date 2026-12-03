@@ -37,7 +37,7 @@ Defender is good at malware. It will not tell you that Remote Desktop is on,
 that a root certificate was added after your laptop left the factory, or that a
 program you uninstalled in 2023 still starts at boot.
 
-That gap is the product. Most of Blanktick's **75 desktop checks** have no
+That gap is the product. Most of Blanktick's **76 desktop checks** have no
 counterpart in Windows Security, because they are configuration questions — and
 configuration is what an attacker changes once they are already in.
 

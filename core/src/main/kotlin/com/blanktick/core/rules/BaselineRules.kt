@@ -30,6 +30,13 @@ import com.blanktick.core.model.Severity
  */
 object BaselineRules {
 
+    /** Microsoft's standard-protection ASR rules (GUID, lower-case) and what each blocks. */
+    val STANDARD_ASR: Map<String, String> = linkedMapOf(
+        "9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2" to "stealing saved passwords from Windows' sign-in process (LSASS)",
+        "56a863a9-875e-4185-98a7-b882c64b5ce5" to "loading known-vulnerable signed drivers",
+        "e6db77e5-3df2-4cf1-b95a-636979351e5b" to "programs hiding in WMI event subscriptions to restart themselves"
+    )
+
     private inline fun facts(s: DeviceSnapshot, body: (DesktopFacts) -> RuleOutcome): RuleOutcome =
         s.desktop?.let(body) ?: RuleOutcome.NotApplicable
 
@@ -202,6 +209,45 @@ object BaselineRules {
                     remediation = "Windows Security → App & browser control → Reputation-based " +
                         "protection settings → turn on Potentially unwanted app blocking.",
                     evidence = mapOf("unwantedAppBlocking" to "false")
+                )
+            )
+        }
+    }
+
+    /**
+     * Microsoft's three "standard protection" attack surface reduction rules: the
+     * ones it recommends turning on for everyone because they almost never block
+     * legitimate software. Off on a stock install, so LOW, the same reasoning as
+     * LLMNR: true advice, not an accusation. ASR only runs inside Microsoft
+     * Defender, so with another antivirus in charge the rule does not apply.
+     */
+    val StandardAsrRulesOff = object : BaseRule(
+        id = "DSK-ASR-001",
+        category = Category.DEVICE_INTEGRITY,
+        description = "Microsoft's standard attack surface reduction rules are on",
+        platforms = Platforms.DESKTOP_ONLY
+    ) {
+        override fun check(s: DeviceSnapshot) = facts(s) { d ->
+            val product = d.antivirusProduct
+            if (product != null && !product.contains("Defender", ignoreCase = true)) {
+                return@facts RuleOutcome.DoesNotApply(
+                    "Attack surface reduction is part of Microsoft Defender, and $product is the antivirus here."
+                )
+            }
+            val on = d.antivirusPosture?.asrBlockingRules ?: return@facts RuleOutcome.NotApplicable
+            val missing = STANDARD_ASR.filterKeys { it !in on }
+            if (missing.isEmpty()) return@facts RuleOutcome.Pass
+            RuleOutcome.Fail(
+                Finding(
+                    ruleId = id, category = category, severity = Severity.LOW,
+                    title = "Windows' built-in attack blockers are not switched on",
+                    detail = "Microsoft Defender has attack surface reduction rules that stop common attack " +
+                        "steps outright. Microsoft recommends three of them for every PC because they " +
+                        "almost never get in the way. Not on here: " + missing.values.joinToString("; ") +
+                        ". They are off by default, so this is not a sign anyone changed anything.",
+                    remediation = "Turn them on with Blanktick's fix, or with PowerShell as administrator: " +
+                        "Add-MpPreference -AttackSurfaceReductionRules_Ids <id> -AttackSurfaceReductionRules_Actions Enabled.",
+                    evidence = mapOf("missing" to missing.keys.joinToString(","))
                 )
             )
         }
@@ -440,6 +486,7 @@ object BaselineRules {
         SmartAppControlOff,
         ControlledFolderAccessOff,
         UnwantedAppsAllowed,
+        StandardAsrRulesOff,
         ExploitMitigationsOff,
         FileSharingUnprotected,
         SharedPrinterSpooler,
