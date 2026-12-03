@@ -49,6 +49,28 @@ class RemediationTest {
     }
 
     @Test
+    fun `every value a fix verifies is one its script actually reports`() {
+        for (f in FixCatalog.all) {
+            if (f.verify.isEmpty()) continue
+            val script = FixScripts.resource("${f.script}.apply.ps1")!!
+            for (k in f.verify.keys) {
+                assertTrue(script.contains("After '$k'"), "${f.id} verifies '$k' but its script never reports it")
+            }
+        }
+    }
+
+    @Test
+    fun `a read-back that disagrees is reported as not taken, one that agrees as confirmed`() {
+        val ok = Remediator.verify(smb1Fix, FixResult(FixStatus.APPLIED, "Done: x.", "smb1-off", smb1, after = mapOf("SMB1" to "0")))
+        assertEquals(true, ok.verified)
+        assertTrue(ok.message.startsWith("Confirmed"))
+        val bad = Remediator.verify(smb1Fix, FixResult(FixStatus.APPLIED, "Done: x.", "smb1-off", smb1, after = mapOf("SMB1" to "1")))
+        assertEquals(false, bad.verified)
+        assertTrue(bad.message.contains("did not take"))
+        assertEquals(FixStatus.APPLIED, bad.status, "it still ran, so it stays undoable")
+    }
+
+    @Test
     fun `guided fixes never ask for admin`() {
         FixCatalog.all.filter { it.mode == FixMode.GUIDED }.forEach {
             assertFalse(it.needsAdmin(smb1), "${it.id} is guided but would elevate")

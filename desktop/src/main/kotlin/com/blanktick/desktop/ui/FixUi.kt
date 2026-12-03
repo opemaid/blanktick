@@ -163,10 +163,13 @@ fun FixBar(finding: Finding) {
 @Composable
 private fun FixResultLine(r: FixResult) {
     val c = LocalBlanktickColors.current
-    val color = when (r.status) {
+    val color = when {
+        r.verified == false -> c.medium
+        else -> when (r.status) {
         FixStatus.APPLIED, FixStatus.UNDONE, FixStatus.OPENED -> c.kelp
         FixStatus.CANCELLED -> c.inkMuted
         else -> c.high
+        }
     }
     Text(r.message, style = MaterialTheme.typography.bodyLarge, color = color, fontWeight = FontWeight.SemiBold)
 }

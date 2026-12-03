@@ -66,7 +66,7 @@ object Remediator {
 
         val elevated = fix.mode == FixMode.AUTOMATIC && fix.needsAdmin(t)
         val run = runner(script, elevated, fix.timeoutSeconds)
-        val result = interpret(fix, t, run, success = if (fix.mode == FixMode.GUIDED) FixStatus.OPENED else FixStatus.APPLIED)
+        val result = verify(fix, interpret(fix, t, run, success = if (fix.mode == FixMode.GUIDED) FixStatus.OPENED else FixStatus.APPLIED))
 
         // Guided fixes changed nothing, so there is nothing to undo or to record
         // beyond the fact that a page was opened; they are still journalled so
@@ -111,6 +111,27 @@ object Remediator {
             result.before, result.after, undoes = if (result.status == FixStatus.UNDONE) entry.id else null, at = journal
         )
         return result.copy(journalId = logged.id)
+    }
+
+    /**
+     * Compares the script's read-back with what the fix promised. A mismatch keeps
+     * the status APPLIED (the script did run, and its before-values are needed for
+     * undo) but says plainly that Windows did not take the change.
+     */
+    internal fun verify(fix: Fix, r: FixResult): FixResult {
+        if (r.status != FixStatus.APPLIED || fix.verify.isEmpty()) return r
+        val wrong = fix.verify.filter { (k, v) -> !r.after[k].equals(v, ignoreCase = true) }
+        return if (wrong.isEmpty()) {
+            r.copy(verified = true, message = "Confirmed: " + r.message.removePrefix("Done: "))
+        } else {
+            r.copy(
+                verified = false,
+                message = "Ran, but Windows did not take the change: " +
+                    wrong.entries.joinToString("; ") { (k, v) -> "$k reads ${r.after[k] ?: "nothing"}, expected $v" } +
+                    ". A policy, Tamper Protection or another security product may be in control. " +
+                    "Nothing else was changed; Undo restores what was there."
+            )
+        }
     }
 
     private fun interpret(fix: Fix, t: Target, run: FixRunner.Run, success: FixStatus): FixResult {

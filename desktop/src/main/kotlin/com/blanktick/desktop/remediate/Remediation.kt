@@ -90,7 +90,15 @@ class Fix(
     val notReversibleWhy: String? = null,
     val needsRestart: Boolean = false,
     val timeoutSeconds: Long = 120,
-    val applies: (Target) -> Boolean = { true }
+    val applies: (Target) -> Boolean = { true },
+    /**
+     * What the script's `after.*` read-back must say for the fix to count as
+     * confirmed, e.g. `SMB1 -> 0`. Checked straight after the run, so the person
+     * hears "confirmed" or "Windows didn't take it" in seconds rather than after
+     * a full rescan. Empty when the read-back varies (several profiles, a policy
+     * that may or may not exist); the rescan is then the only confirmation.
+     */
+    val verify: Map<String, String> = emptyMap()
 ) {
     init {
         require(id.matches(Regex("[a-z0-9-]+"))) { "fix id must be kebab-case: $id" }
@@ -131,7 +139,9 @@ data class FixResult(
     val before: Map<String, String> = emptyMap(),
     val after: Map<String, String> = emptyMap(),
     val notes: List<String> = emptyList(),
-    val journalId: String? = null
+    val journalId: String? = null,
+    /** true = the read-back matched, false = it did not, null = nothing to compare. */
+    val verified: Boolean? = null
 ) {
     val changedSomething: Boolean get() = status == FixStatus.APPLIED || status == FixStatus.UNDONE
 }

@@ -493,6 +493,11 @@ class McpServer(
             appendLine("${r.status}: ${r.message}")
             if (r.before.isNotEmpty()) appendLine("before: " + r.before.entries.joinToString(", ") { "${it.key}=${it.value}" })
             if (r.after.isNotEmpty()) appendLine("after:  " + r.after.entries.joinToString(", ") { "${it.key}=${it.value}" })
+            when (r.verified) {
+                true -> appendLine("read-back: CONFIRMED, the setting now has the intended value")
+                false -> appendLine("read-back: NOT TAKEN, tell the user; a policy or Tamper Protection may be in control")
+                null -> {}
+            }
             r.journalId?.let { appendLine("log id: $it") }
             if (r.changedSomething) appendLine("Now run blanktick_scan with refresh=true and report whether the finding is gone.")
         }
