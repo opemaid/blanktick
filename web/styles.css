@@ -946,3 +946,9 @@ details.more[open] > summary::after { content: "\2212"; color: var(--lime); }
 
 /* Multi-line code blocks (field-notes posts): the inline `code` rule above is nowrap. */
 pre code { white-space: pre; background: none; border: 0; padding: 0; color: inherit; font-size: inherit; }
+
+/* Product screenshot (New in 0.2: the fix panel). Sample data only, never a real machine. */
+.h-shot { margin: 8px 0 40px; }
+.h-shot img { display: block; width: 100%; max-width: 920px; height: auto; border-radius: 12px; border: 1px solid rgba(20, 24, 20, .14); background: #fff; }
+.h-shot figcaption { margin-top: 10px; font-size: .9rem; opacity: .8; }
+.micro a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
