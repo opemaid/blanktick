@@ -50,6 +50,17 @@ object Remediator {
         journal: File = FixJournal.file(),
         runner: (String, Boolean, Long) -> FixRunner.Run = FixRunner::run,
         approver: (Fix, Target, Boolean) -> AiApproval.Answer = { f, tt, u -> AiApproval.ask(f, tt, u) }
+    ): FixResult =
+        FixLock.hold(journal) { applyLocked(fix, t, actor, settings, journal, runner, approver) }
+
+    private fun applyLocked(
+        fix: Fix,
+        t: Target,
+        actor: Actor,
+        settings: Settings,
+        journal: File,
+        runner: (String, Boolean, Long) -> FixRunner.Run,
+        approver: (Fix, Target, Boolean) -> AiApproval.Answer
     ): FixResult {
         if (actor == Actor.AI && fix.mode == FixMode.AUTOMATIC && !settings.allowAiFixes) {
             return FixResult(FixStatus.REFUSED, AI_DISABLED_MESSAGE, fix.id, t)
@@ -86,6 +97,16 @@ object Remediator {
         journal: File = FixJournal.file(),
         runner: (String, Boolean, Long) -> FixRunner.Run = FixRunner::run,
         approver: (Fix, Target, Boolean) -> AiApproval.Answer = { f, tt, u -> AiApproval.ask(f, tt, u) }
+    ): FixResult =
+        FixLock.hold(journal) { undoLocked(entryId, actor, settings, journal, runner, approver) }
+
+    private fun undoLocked(
+        entryId: String,
+        actor: Actor,
+        settings: Settings,
+        journal: File,
+        runner: (String, Boolean, Long) -> FixRunner.Run,
+        approver: (Fix, Target, Boolean) -> AiApproval.Answer
     ): FixResult {
         val entry = FixJournal.find(entryId, journal)
             ?: return FixResult(FixStatus.REFUSED, "No fix with id $entryId in the log.", "", null)

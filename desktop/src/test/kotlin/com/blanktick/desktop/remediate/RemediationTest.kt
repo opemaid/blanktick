@@ -184,6 +184,28 @@ class RemediationTest {
     }
 
     @Test
+    fun `the fix lock holds against a second process`() {
+        val journal = tempJournal()
+        val probe = File(journal.parentFile, "Probe.java")
+        probe.writeText(
+            """
+            import java.nio.channels.FileChannel; import java.nio.file.*;
+            public class Probe { public static void main(String[] a) throws Exception {
+              try (FileChannel ch = FileChannel.open(Path.of(a[0]), StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
+                System.out.println(ch.tryLock() == null ? "BLOCKED" : "GOT_LOCK");
+              } } }
+            """.trimIndent()
+        )
+        val java = File(System.getProperty("java.home"), "bin/java").absolutePath
+        fun other(): String = ProcessBuilder(java, probe.absolutePath, File(journal.parentFile, "fixes.lock").absolutePath)
+            .redirectErrorStream(true).start().let { p -> p.inputStream.bufferedReader().readText().also { p.waitFor() } }.trim()
+
+        val whileHeld = FixLock.hold(journal) { other() }
+        assertEquals("BLOCKED", whileHeld.lines().last(), "another process must not get the lock while a fix runs")
+        assertEquals("GOT_LOCK", other().lines().last(), "and must get it once the fix is done")
+    }
+
+    @Test
     fun `a declined UAC prompt changes nothing and is not logged`() {
         if (!isWindows) return
         val journal = tempJournal()
