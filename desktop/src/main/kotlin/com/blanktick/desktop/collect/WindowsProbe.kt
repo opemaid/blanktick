@@ -474,9 +474,20 @@ internal object WindowsProbe {
         if (${'$'}wuOk) { Emit 'update.pendingRead' 'True' }
 
         # ---- network --------------------------------------------------------
+        # Only adapters that are Up resolve anything. A static resolver left on
+        # an unplugged Ethernet port is configuration, not where lookups go, and
+        # reporting it produced a false NET-DNS-001. Get-NetAdapter is not
+        # filtered to -Physical so VPN/virtual adapters that are Up still count.
+        # If adapter state cannot be read, every adapter is reported as before:
+        # over-reporting a resolver beats silently dropping one.
         ${'$'}dnsOk = ${'$'}true
+        ${'$'}upIdx = ${'$'}null
+        try {
+          ${'$'}upIdx = @(Get-NetAdapter -ErrorAction Stop | Where-Object { ${'$'}_.Status -eq 'Up' } | ForEach-Object { ${'$'}_.ifIndex })
+        } catch { ${'$'}upIdx = ${'$'}null }
         try {
           foreach (${'$'}a in Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction Stop) {
+            if (${'$'}upIdx -ne ${'$'}null -and (${'$'}upIdx -notcontains ${'$'}a.InterfaceIndex)) { continue }
             foreach (${'$'}s in ${'$'}a.ServerAddresses) { Emit 'dns' ${'$'}s }
           }
         } catch { ${'$'}dnsOk = ${'$'}false }
