@@ -140,7 +140,8 @@ private fun ThreatHeader(summary: ThreatSummary) {
             } else {
                 "${summary.totalFound} of ${summary.totalRules} checks found something. " +
                     "${summary.totalClear} came back clear. " +
-                    "${summary.totalNotCheckable} could not be checked."
+                    "${summary.totalNotCheckable} could not be checked. " +
+                    "${summary.totalDoesNotApply} don't apply to this computer."
             },
             style = MaterialTheme.typography.bodyMedium,
             color = c.inkMuted
@@ -305,15 +306,7 @@ private fun LevelRow(level: LevelSummary, showCounts: Boolean) {
                         append("${level.found} found")
                         append("  ·  ${level.clear} clear")
                         append("  ·  ${level.notCheckable} not checkable")
-                        if (level.wrongPlatform > 0) {
-                            append(" (${level.wrongPlatform} written for another device")
-                            if (level.unobservable > 0) {
-                                append(", ${level.unobservable} unanswered")
-                            }
-                            append(")")
-                        } else if (level.unobservable > 0) {
-                            append(" (${level.unobservable} unanswered)")
-                        }
+                        if (level.doesNotApply > 0) append("  ·  ${level.doesNotApply} don't apply here")
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = c.inkMuted
@@ -363,7 +356,8 @@ private fun LevelTile(modifier: Modifier, level: LevelSummary, showCounts: Boole
             Text(
                 when {
                     level.total == 0 -> "no checks for this level"
-                    showCounts -> "${level.found} found · ${level.clear} clear · ${level.notCheckable} not checkable"
+                    showCounts -> "${level.found} found · ${level.clear} clear · ${level.notCheckable} not checkable" +
+                        (if (level.doesNotApply > 0) " · ${level.doesNotApply} don't apply" else "")
                     else -> "${level.total} checks"
                 },
                 style = MaterialTheme.typography.labelSmall,
@@ -391,7 +385,9 @@ private fun CoverageBar(level: LevelSummary) {
     val segments = listOf(
         Triple(level.found, c.forSeverity(level.worst ?: Severity.LOW), false),
         Triple(level.clear, c.pass, false),
-        Triple(level.notCheckable, c.notChecked, true)
+        Triple(level.notCheckable, c.notChecked, true),
+        // Not applying is a known answer, not a gap: plain muted, never hatched.
+        Triple(level.doesNotApply, c.trackMuted, false)
     ).filter { it.first > 0 }
 
     Row(
@@ -407,6 +403,7 @@ private fun CoverageBar(level: LevelSummary) {
                 contentDescription =
                     "${level.category.displayName}: ${level.found} found, " +
                         "${level.clear} clear, ${level.notCheckable} not checkable, " +
+                        "${level.doesNotApply} not applying here, " +
                         "of ${level.total} checks"
             },
         horizontalArrangement = Arrangement.spacedBy(SEGMENT_GAP)

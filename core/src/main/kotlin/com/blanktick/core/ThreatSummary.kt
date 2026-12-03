@@ -42,8 +42,18 @@ data class LevelSummary(
     /** Every rule in this category, however it ended. */
     val total: Int get() = found + clear + unobservable + wrongPlatform
 
-    /** The two skip reasons together — what the level could not tell you. */
-    val notCheckable: Int get() = unobservable + wrongPlatform
+    /**
+     * Only what the machine would not answer: eligible here, inputs missing.
+     *
+     * It used to add [wrongPlatform] too, so a Windows PC with nothing missing was
+     * told "22 could not be checked" on this screen while the dashboard said
+     * "0 not checkable · 22 don't apply". A rule that does not apply is a known
+     * answer, not a gap in cover, and is counted separately as [doesNotApply].
+     */
+    val notCheckable: Int get() = unobservable
+
+    /** Written for another kind of device, or verified to have nothing to judge here. */
+    val doesNotApply: Int get() = wrongPlatform
 
     /**
      * Rules that actually answered. The denominator a coverage claim may use.
@@ -94,6 +104,7 @@ data class ThreatSummary(
     val totalFound: Int get() = levels.sumOf { it.found }
     val totalClear: Int get() = levels.sumOf { it.clear }
     val totalNotCheckable: Int get() = levels.sumOf { it.notCheckable }
+    val totalDoesNotApply: Int get() = levels.sumOf { it.doesNotApply }
     val totalRules: Int get() = levels.sumOf { it.total }
 
     fun countOf(severity: Severity): Int = levels.sumOf { it.countOf(severity) }

@@ -549,9 +549,9 @@ class McpServer(
             appendLine("BLANKTICK SCAN")
             appendLine("=".repeat(60))
             appendLine("checks run:    ${result.checksRun}")
-            appendLine("not checkable: ${result.checksSkipped} " +
-                "(${r.skippedWrongPlatform.size} not written for this kind of device, " +
-                "${r.skippedUnobservable.size} this machine would not answer)")
+            appendLine("not checkable: ${r.skippedUnobservable.size} (this machine would not answer)")
+            appendLine("don't apply:   ${r.skippedWrongPlatform.size} (written for another kind of device, or " +
+                "verified to have nothing to judge here; not a gap in coverage)")
             appendLine("score:         ${result.score}/100 (${result.grade})")
             appendLine()
             appendLine("A score is deductions subtracted from 100, so it is only meaningful")
