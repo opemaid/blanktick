@@ -164,6 +164,7 @@ fun PostureDashboard(
             if (findings.isEmpty()) {
                 Notice("Nothing to fix among the ${r.checksRun} checks that ran. That is not the same as safe.")
             } else {
+                FixAllSafe(findings.map { it.finding })
                 findings.forEach { sf ->
                     FindingCard(sf) { onOpenPolicy(PolicyFilter(ruleId = sf.finding.ruleId)) }
                 }

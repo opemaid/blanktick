@@ -55,6 +55,49 @@ interface FixActions {
      * ready-to-paste prompt and open the "Connect an assistant" screen.
      */
     fun askAssistant(prompt: String)
+
+    /** Applies the chosen safe fixes together: one Windows prompt for all the admin ones. */
+    fun applyAllSafe(items: List<Pair<Finding, Fix>>)
+    val batchRunning: StateFlow<Boolean>
+}
+
+/** For each finding, the first fix that is safe to apply in a batch. */
+fun safeFixes(actions: FixActions, findings: List<Finding>): List<Pair<Finding, Fix>> =
+    findings.mapNotNull { f ->
+        actions.fixesFor(f).firstOrNull { com.blanktick.desktop.remediate.Remediator.isSafeForBatch(it) }?.let { f to it }
+    }
+
+/**
+ * "Fix everything safe": only fixes that are automatic, undoable, have no stated
+ * side effect and need no restart. Two steps, like a single fix: the list of
+ * exactly what will run comes first.
+ */
+@Composable
+fun FixAllSafe(findings: List<Finding>) {
+    val actions = LocalFixActions.current ?: return
+    val items = remember(findings) { safeFixes(actions, findings) }
+    if (items.size < 2) return
+    val c = LocalBlanktickColors.current
+    val running by actions.batchRunning.collectAsState()
+    var confirming by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when {
+            running -> Text("Applying ${items.size} fixes… Windows will ask once for administrator permission if any need it.",
+                style = MaterialTheme.typography.bodyLarge, color = c.inkMuted)
+            confirming -> {
+                Text("These ${items.size} fixes are automatic, can each be undone, and have no known side effects:",
+                    style = MaterialTheme.typography.bodyLarge, color = c.ink)
+                items.forEach { (f, fix) ->
+                    Text("• ${fix.title}  (${f.title})", style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PrimaryButton("Apply all ${items.size}") { confirming = false; actions.applyAllSafe(items) }
+                    SecondaryButton("Cancel") { confirming = false }
+                }
+            }
+            else -> SecondaryButton("Fix all ${items.size} safe problems") { confirming = true }
+        }
+    }
 }
 
 /**

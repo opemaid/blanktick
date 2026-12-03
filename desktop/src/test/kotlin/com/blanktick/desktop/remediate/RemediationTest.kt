@@ -184,6 +184,45 @@ class RemediationTest {
     }
 
     @Test
+    fun `a batch elevates once for all admin fixes and keeps per-user fixes unelevated`() {
+        if (!isWindows) return
+        val admin1 = FixCatalog.byId("uac-secure-desktop")!! to Target("DSK-UAC-001", "secureDesktop", emptyMap(), "")
+        val admin2 = FixCatalog.byId("ps-logging-on")!! to Target("DSK-PS-002", "", emptyMap(), "")
+        val user1 = FixCatalog.byId("lock-on-wake")!! to Target("DSK-LOCK-001", "", emptyMap(), "")
+        val runs = mutableListOf<Boolean>()
+        val journal = tempJournal()
+        val results = Remediator.applyBatch(listOf(admin1, user1, admin2), Settings(), journal) { script, elevated, _ ->
+            runs += elevated
+            val n = Regex("@@fix=").findAll(script).count()
+            FixRunner.Run((0 until n).flatMap { i -> listOf("@@fix=$i", "before.k=$i", "result=ok") })
+        }
+        assertEquals(listOf(false, true), runs, "one unelevated run for per-user fixes, then ONE elevated run")
+        assertEquals(3, results.count { it.status == FixStatus.APPLIED })
+        assertEquals(3, FixJournal.all(journal).size, "each fix gets its own undoable entry")
+    }
+
+    @Test
+    fun `a batch refuses fixes that are not safe to group`() {
+        val smb = FixCatalog.byId("smb1-off")!! // has side effects
+        assertFalse(Remediator.isSafeForBatch(smb))
+        val r = Remediator.applyBatch(listOf(smb to smb1), Settings(), tempJournal(), neverRun)
+        assertEquals(FixStatus.REFUSED, r.single().status)
+    }
+
+    @Test
+    fun `two composed scripts in one PowerShell keep their own targets and outputs`() {
+        if (!isWindows) return
+        val a = FixScripts.compose("After 'subject' \$Target.Subject", Target("R", "first", emptyMap(), ""))
+        val b = FixScripts.compose("After 'subject' \$Target.Subject", Target("R", "second", emptyMap(), ""))
+        val script = "Write-Output '@@fix=0'\r\n& {\r\n$a}\r\nWrite-Output '@@fix=1'\r\n& {\r\n$b}\r\n"
+        val run = FixRunner.runElevated(script, 60, useRunAs = false)
+        val parts = Remediator.splitBatch(run.lines, 2)
+        assertEquals("first", FixScripts.parse(parts[0]).after["subject"])
+        assertEquals("second", FixScripts.parse(parts[1]).after["subject"])
+        assertEquals("ok", FixScripts.parse(parts[1]).result)
+    }
+
+    @Test
     fun `the fix lock holds against a second process`() {
         val journal = tempJournal()
         val probe = File(journal.parentFile, "Probe.java")

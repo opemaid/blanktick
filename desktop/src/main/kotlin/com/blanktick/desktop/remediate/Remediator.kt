@@ -89,6 +89,73 @@ object Remediator {
         return result.copy(journalId = entry.id)
     }
 
+    /** Automatic, undoable, no stated side effect, no restart: safe to apply as a group. */
+    fun isSafeForBatch(fix: Fix): Boolean =
+        fix.mode == FixMode.AUTOMATIC && fix.reversible && fix.sideEffects == null && !fix.needsRestart
+
+    /**
+     * Applies several fixes the person chose together, with one UAC prompt for all
+     * the admin ones instead of one each.
+     *
+     * Each fix is still its own composed script (own `$Target`, own `$Before`, own
+     * try/catch) run in its own scope, its output fenced by a marker line, and its
+     * own journal entry and undo. Per-user fixes run unelevated in a second batch:
+     * an elevated PowerShell can belong to a different admin account, whose HKCU
+     * is not the person's. Only the person in the app uses this; an assistant
+     * applies fixes one at a time.
+     */
+    @Synchronized
+    fun applyBatch(
+        items: List<Pair<Fix, Target>>,
+        settings: Settings = Settings.load(),
+        journal: File = FixJournal.file(),
+        runner: (String, Boolean, Long) -> FixRunner.Run = FixRunner::run
+    ): List<FixResult> = FixLock.hold(journal) {
+        if (!isWindows) return@hold items.map { (f, t) -> FixResult(FixStatus.REFUSED, "Fixes are only available on Windows.", f.id, t) }
+        val results = mutableListOf<FixResult>()
+        val runnable = mutableListOf<Triple<Fix, Target, String>>()
+        for ((f, t) in items) {
+            when {
+                !isSafeForBatch(f) -> results += FixResult(FixStatus.REFUSED, "${f.title} is not one to apply in a batch; use its own Fix button.", f.id, t)
+                !f.matches(t) -> results += FixResult(FixStatus.REFUSED, "Fix ${f.id} does not apply to ${t.key}.", f.id, t)
+                else -> try {
+                    runnable += Triple(f, t, FixScripts.applyScript(f, t))
+                } catch (e: IllegalArgumentException) {
+                    results += FixResult(FixStatus.REFUSED, "Refused: ${e.message}", f.id, t)
+                }
+            }
+        }
+        for (elevated in listOf(false, true)) {
+            val group = runnable.filter { (f, t, _) -> f.needsAdmin(t) == elevated }
+            if (group.isEmpty()) continue
+            val script = buildString {
+                group.forEachIndexed { i, (_, _, body) ->
+                    append("Write-Output '@@fix=").append(i).append("'\r\n")
+                    append("& {\r\n").append(body).append("}\r\n")
+                }
+            }
+            val run = runner(script, elevated, group.sumOf { it.first.timeoutSeconds })
+            val chunks = splitBatch(run.lines, group.size)
+            group.forEachIndexed { i, (f, t, _) ->
+                val r = verify(f, interpret(f, t, run.copy(lines = chunks[i]), success = FixStatus.APPLIED))
+                results += if (r.status == FixStatus.CANCELLED || r.status == FixStatus.REFUSED) r
+                else r.copy(journalId = FixJournal.append(f.id, t, Actor.USER, r.status, r.message, r.before, r.after, at = journal).id)
+            }
+        }
+        results
+    }
+
+    internal fun splitBatch(lines: List<String>, n: Int): List<List<String>> {
+        val out = List(n) { mutableListOf<String>() }
+        var cur = -1
+        for (raw in lines) {
+            val l = raw.trim().removePrefix("\uFEFF")
+            if (l.startsWith("@@fix=")) { cur = l.removePrefix("@@fix=").toIntOrNull()?.takeIf { it in 0 until n } ?: -1; continue }
+            if (cur >= 0) out[cur] += l
+        }
+        return out
+    }
+
     @Synchronized
     fun undo(
         entryId: String,

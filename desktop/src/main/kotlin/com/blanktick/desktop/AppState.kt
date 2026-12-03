@@ -349,6 +349,34 @@ class AppState(private val scope: CoroutineScope) : com.blanktick.desktop.ui.Fix
 
     fun clearAssistantPrompt() { _assistantPrompt.value = null }
 
+    private val _batchRunning = MutableStateFlow(false)
+    override val batchRunning: StateFlow<Boolean> = _batchRunning.asStateFlow()
+
+    override fun applyAllSafe(items: List<Pair<com.blanktick.core.model.Finding, com.blanktick.desktop.remediate.Fix>>) {
+        if (_batchRunning.value || items.isEmpty()) return
+        if (previewData) {
+            items.forEach { (f, fix) ->
+                val r = com.blanktick.desktop.remediate.FixResult(com.blanktick.desktop.remediate.FixStatus.REFUSED,
+                    "This is the preview with sample findings, so no fix runs here.", fix.id,
+                    com.blanktick.desktop.remediate.Target.of(f))
+                _fixStates.update { it + (f.key to com.blanktick.desktop.ui.FixUiState.Done(r)) }
+            }
+            return
+        }
+        _batchRunning.value = true
+        scope.launch {
+            val results = withContext(Dispatchers.IO) {
+                com.blanktick.desktop.remediate.Remediator.applyBatch(
+                    items.map { (f, fix) -> fix to com.blanktick.desktop.remediate.Target.of(f) }, _settings.value
+                )
+            }
+            results.forEach { r -> r.target?.let { t -> _fixStates.update { it + (t.key to com.blanktick.desktop.ui.FixUiState.Done(r)) } } }
+            _batchRunning.value = false
+            _fixLogVersion.update { it + 1 }
+            if (results.any { it.changedSomething }) runScan()
+        }
+    }
+
     private val _undoing = MutableStateFlow<Set<String>>(emptySet())
     override val undoing: StateFlow<Set<String>> = _undoing.asStateFlow()
 
