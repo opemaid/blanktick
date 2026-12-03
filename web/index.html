@@ -79,7 +79,7 @@
 <section class="h-hero" aria-labelledby="hero-h">
   <div class="wrap h-hero-grid">
     <div>
-      <p class="micro"><span class="dot" aria-hidden="true"></span>Free &middot; For Windows &middot; Built for the AI era</p>
+      <p class="micro"><span class="dot" aria-hidden="true"></span>Free &middot; For Windows &middot; <a href="#fixing">New in 0.2: it fixes what it finds</a></p>
       <h1 id="hero-h">Blanktick. <em class="h1-tag">Your antivirus, built for AI.</em></h1>
       <p class="lede">
         AI assistants, AI apps and AI keys open new ways into your PC &mdash; ways
@@ -236,6 +236,50 @@
   Every line below is a real rule in core/src/main/kotlin/.../rules (desktop
   eligible) or the whole-PC scan. Keep it that way: if a check is removed,
   remove its line. -->
+<!-- ========================================================== fixing -->
+<section id="fixing" class="sec h-sec" aria-labelledby="fixing-h">
+  <div class="wrap">
+    <p class="sec-no"><span class="tag">New in 0.2</span> Fixing</p>
+    <h2 id="fixing-h">Now it fixes what it finds</h2>
+    <p class="lede-2">Blanktick used to tell you what to change. Now it can make the change
+      for you, and you stay in charge of every one.</p>
+    <ol class="h-steps">
+      <li><span class="h-step-n" aria-hidden="true">1</span><h3>See it first</h3><p>Press Fix on a finding.
+        Blanktick shows exactly what will change, any side effect, and whether Windows will ask
+        for administrator permission. Nothing happens until you press Apply.</p></li>
+      <li><span class="h-step-n" aria-hidden="true">2</span><h3>Apply it</h3><p>Over 40 problems fix in one
+        click: firewall off, SMBv1, Defender protections switched off, risky startup entries,
+        hosts-file redirects, an AI model server open to your network and more. For the rest,
+        Blanktick opens the exact Windows page.</p></li>
+      <li><span class="h-step-n" aria-hidden="true">3</span><h3>Undo it</h3><p>Every fix is written down
+        with the setting it replaced. Recent fixes on the dashboard puts it back in one click.</p></li>
+    </ol>
+    <figure class="h-shot">
+      <img src="media/fix-confirm.png" width="920" height="296" loading="lazy"
+        alt="Blanktick's fix panel: 'Go back to your network's own DNS', what it changes, a side-effects warning, 'Needs administrator, Windows will ask. Can be undone from Recent fixes', and Apply fix and Cancel buttons.">
+      <figcaption>What you see before a fix runs. Screenshot from Blanktick 0.2.0 with sample data.</figcaption>
+    </figure>
+    <div class="h-pair">
+      <div class="h-card">
+        <h3>Your AI can help, if you let it</h3>
+        <p>An AI assistant connected to Blanktick can explain each fix. It can apply fixes
+          only if you switch on &ldquo;Let AI assistants apply fixes&rdquo; in Settings,
+          which is off by default, and admin changes still wait for your yes in Windows.</p>
+      </div>
+      <div class="h-card">
+        <h3>No one-click fix?</h3>
+        <p>Blanktick writes a ready-made question about the finding for your AI assistant,
+          so it can walk you through the change step by step.</p>
+      </div>
+      <div class="h-card">
+        <h3>Nothing hidden</h3>
+        <p>Every script a fix can run is printed by <code>Blanktick --fix-scripts</code>,
+          and the code is <a href="https://github.com/opemaid/blanktick" rel="noopener">open source</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section id="checks" class="sec sec-sunk h-sec" aria-labelledby="checks-h">
   <div class="wrap">
     <p class="sec-no"><span aria-hidden="true">03</span> What it checks</p>
@@ -504,6 +548,7 @@
         <ul>
           <li><a href="#why">Why Blanktick</a></li>
           <li><a href="#protects">What it does</a></li>
+          <li><a href="#fixing">Fixing (new)</a></li>
           <li><a href="#how">Getting started</a></li>
           <li><a href="details.html">Full technical details</a></li>
           <li><a href="ai-checks.html">Six AI checks to run yourself</a></li>
