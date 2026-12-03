@@ -52,6 +52,8 @@ fun main(args: Array<String>) {
         "--probe" in args -> printProbe()
         "--script" in args -> printScript()
         "--fix-scripts" in args -> printFixScripts()
+        // The weekly scheduled task. No window; at most one notification.
+        "--checkup" in args -> WeeklyCheckup.run()
         "--tools" in args -> printTools()
         "--scan" in args -> printScan()
         "--netlog" in args -> printNetlog(args.getOrNull(args.indexOf("--netlog") + 1))

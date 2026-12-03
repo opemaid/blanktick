@@ -157,13 +157,24 @@ fun SettingsScreen(state: AppState) {
                 options = listOf("Off", "On"),
                 selectedIndex = if (settings.allowAiFixes) 1 else 0
             ) { state.update { s -> s.copy(allowAiFixes = it == 1) } }
+            Hairline()
+            Choice(
+                label = "Weekly check-up",
+                detail = "Off by default. When on, Windows runs Blanktick quietly every Monday at 10:00 " +
+                    "(or the next time you are signed in) and shows one notification only if a new " +
+                    "problem appeared since the last check-up. It is a scheduled task for your account " +
+                    "only, named Blanktick\\Weekly check-up; turning this off removes it. Between " +
+                    "check-ups Blanktick keeps only scrambled ids of the problems, no names or paths.",
+                options = listOf("Off", "On"),
+                selectedIndex = if (settings.weeklyCheckup) 1 else 0
+            ) { state.setWeeklyCheckup(it == 1) }
         }
 
         // ---- the file -----------------------------------------------------
         SectionHeader("What Blanktick writes down")
         Card {
             Text(
-                "Blanktick writes at most three files. This one holds the preferences above and " +
+                "Blanktick writes at most four files. This one holds the preferences above and " +
                     "nothing else — no scan results, no scores, no findings, nothing identifying " +
                     "this computer. The second is the scan history above — " +
                     (if (settings.keepHistory) "history is on, so each scan is added to it. "
@@ -171,7 +182,9 @@ fun SettingsScreen(state: AppState) {
                     "The third, fixes.jsonl, exists only once a fix has been applied: it records " +
                     "each change and the setting it replaced, so it can be undone. Fixes that " +
                     "back up a file (the hosts file, a certificate) keep that copy under " +
-                    "ProgramData\\Blanktick\\backups. Delete any of them at any time; the app " +
+                    "ProgramData\\Blanktick\\backups. The fourth, checkup-last.txt, exists only if " +
+                    "the weekly check-up is on: scrambled ids of last week's problems, no names " +
+                    "or paths. Delete any of them at any time; the app " +
                     "starts again with defaults, but fixes in a deleted log can no longer be undone here.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = c.inkMuted

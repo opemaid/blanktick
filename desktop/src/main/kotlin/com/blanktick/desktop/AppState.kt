@@ -349,6 +349,20 @@ class AppState(private val scope: CoroutineScope) : com.blanktick.desktop.ui.Fix
 
     fun clearAssistantPrompt() { _assistantPrompt.value = null }
 
+    /**
+     * Turns the weekly check-up on or off. The setting is only recorded once
+     * Windows actually created or removed the task, so the switch never claims
+     * a check-up that does not exist.
+     */
+    fun setWeeklyCheckup(on: Boolean) {
+        scope.launch {
+            val error = withContext(Dispatchers.IO) {
+                if (on) WeeklyCheckup.register() else WeeklyCheckup.unregister()
+            }
+            if (error == null) update { it.copy(weeklyCheckup = on) } else _settingsError.value = error
+        }
+    }
+
     private val _batchRunning = MutableStateFlow(false)
     override val batchRunning: StateFlow<Boolean> = _batchRunning.asStateFlow()
 

@@ -467,6 +467,8 @@ internal class WindowsCollector internal constructor(
      * read, and the finding says "starts automatically", never "this is
      * everything that does".
      */
+    private val selfExe: String? = com.blanktick.desktop.WeeklyCheckup.installedExe()
+
     private fun autoRunEntries(): List<AutoRunEntry>? {
         // At least one source has to have worked. Rows from the sources that
         // did are kept even when another failed; which ones failed is reported
@@ -494,6 +496,12 @@ internal class WindowsCollector internal constructor(
                     // verify the package signature from here, so the honest
                     // answer is that this route cannot tell -- null, not false.
                     parts.getOrNull(2)?.contains(WINDOWS_APPS, ignoreCase = true) == true -> null
+                    // Blanktick's own weekly check-up task launches this very
+                    // program. The MSI build is not code-signed, so without this
+                    // the app would report its own task as an unsigned start-up
+                    // entry. Only an exact match on the running Blanktick.exe;
+                    // "cannot tell" (null), never a vouched-for "signed".
+                    selfExe != null && parts.getOrNull(8)?.equals(selfExe, ignoreCase = true) == true -> null
                     else -> when (parts.getOrNull(3)) {
                         "Valid" -> true
                         "NotSigned", "HashMismatch" -> false
