@@ -56,6 +56,22 @@ class NetworkAnomalyRulesTest {
         assertIs<RuleOutcome.NotApplicable>(r.evaluate(with { it.copy(hostsEntries = null) }))
     }
 
+    @Test
+    fun `Docker Desktop's own hosts entries are expected, but not when aimed at a public server`() {
+        val r = NetworkAnomalyRules.HostsRedirect
+        val docker = with {
+            it.copy(hostsEntries = listOf(
+                HostsEntry("192.168.3.240", "host.docker.internal"),
+                HostsEntry("192.168.3.240", "gateway.docker.internal"),
+                HostsEntry("127.0.0.1", "kubernetes.docker.internal")
+            ))
+        }
+        assertIs<RuleOutcome.Pass>(r.evaluate(docker))
+
+        val hijacked = with { it.copy(hostsEntries = listOf(HostsEntry("203.0.113.9", "host.docker.internal"))) }
+        assertIs<RuleOutcome.Fail>(r.evaluate(hijacked))
+    }
+
     // ---- DSK-NET-012 evil twin ---------------------------------------------
     @Test
     fun `a weaker copy of the connected network fires, a mesh of equals does not`() {
