@@ -48,7 +48,8 @@ object Remediator {
         actor: Actor,
         settings: Settings = Settings.load(),
         journal: File = FixJournal.file(),
-        runner: (String, Boolean, Long) -> FixRunner.Run = FixRunner::run
+        runner: (String, Boolean, Long) -> FixRunner.Run = FixRunner::run,
+        approver: (Fix, Target, Boolean) -> AiApproval.Answer = { f, tt, u -> AiApproval.ask(f, tt, u) }
     ): FixResult {
         if (actor == Actor.AI && fix.mode == FixMode.AUTOMATIC && !settings.allowAiFixes) {
             return FixResult(FixStatus.REFUSED, AI_DISABLED_MESSAGE, fix.id, t)
@@ -65,6 +66,7 @@ object Remediator {
         }
 
         val elevated = fix.mode == FixMode.AUTOMATIC && fix.needsAdmin(t)
+        if (actor == Actor.AI && elevated) approvalRefusal(approver(fix, t, false), fix, t)?.let { return it }
         val run = runner(script, elevated, fix.timeoutSeconds)
         val result = verify(fix, interpret(fix, t, run, success = if (fix.mode == FixMode.GUIDED) FixStatus.OPENED else FixStatus.APPLIED))
 
@@ -82,7 +84,8 @@ object Remediator {
         actor: Actor,
         settings: Settings = Settings.load(),
         journal: File = FixJournal.file(),
-        runner: (String, Boolean, Long) -> FixRunner.Run = FixRunner::run
+        runner: (String, Boolean, Long) -> FixRunner.Run = FixRunner::run,
+        approver: (Fix, Target, Boolean) -> AiApproval.Answer = { f, tt, u -> AiApproval.ask(f, tt, u) }
     ): FixResult {
         val entry = FixJournal.find(entryId, journal)
             ?: return FixResult(FixStatus.REFUSED, "No fix with id $entryId in the log.", "", null)
@@ -102,6 +105,9 @@ object Remediator {
             FixScripts.undoScript(fix, entry.target, entry.before)
         } catch (e: IllegalArgumentException) {
             return FixResult(FixStatus.REFUSED, "Refused: ${e.message}", fix.id, entry.target)
+        }
+        if (actor == Actor.AI && fix.needsAdmin(entry.target)) {
+            approvalRefusal(approver(fix, entry.target, true), fix, entry.target)?.let { return it }
         }
         val run = runner(script, fix.needsAdmin(entry.target), fix.timeoutSeconds)
         val result = interpret(fix, entry.target, run, success = FixStatus.UNDONE)
@@ -132,6 +138,18 @@ object Remediator {
                     "Nothing else was changed; Undo restores what was there."
             )
         }
+    }
+
+    /** null when approved; otherwise the result to return without running anything. */
+    private fun approvalRefusal(a: AiApproval.Answer, fix: Fix, t: Target): FixResult? = when (a) {
+        AiApproval.Answer.APPROVED -> null
+        AiApproval.Answer.DECLINED -> FixResult(FixStatus.CANCELLED,
+            "The person at this computer declined it in Blanktick's approval window. Nothing was changed.", fix.id, t)
+        AiApproval.Answer.TIMED_OUT -> FixResult(FixStatus.CANCELLED,
+            "Nobody answered Blanktick's approval window within two minutes, so nothing was changed. " +
+                "Ask the user to be at the screen, then try again.", fix.id, t)
+        AiApproval.Answer.NO_DISPLAY -> FixResult(FixStatus.REFUSED,
+            "This fix needs administrator rights and there is no screen to ask the user on. Nothing was changed.", fix.id, t)
     }
 
     private fun interpret(fix: Fix, t: Target, run: FixRunner.Run, success: FixStatus): FixResult {

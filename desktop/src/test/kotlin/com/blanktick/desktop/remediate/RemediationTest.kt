@@ -121,7 +121,7 @@ class RemediationTest {
             assertTrue(script.contains("\$Target = @{ RuleId = 'DSK-NET-003'; Subject = 'smb1'"))
             FixRunner.Run(listOf("before.SMB1=1", "after.SMB1=0", "result=ok"))
         }
-        val r = Remediator.apply(smb1Fix, smb1, Actor.AI, Settings(allowAiFixes = true), journal, applyRunner)
+        val r = Remediator.apply(smb1Fix, smb1, Actor.AI, Settings(allowAiFixes = true), journal, applyRunner) { _, _, _ -> AiApproval.Answer.APPROVED }
         assertEquals(FixStatus.APPLIED, r.status, r.message)
         assertEquals(listOf(true), ran, "smb1-off needs admin, so it must take the elevated path")
         assertEquals(mapOf("SMB1" to "1"), r.before)
@@ -163,10 +163,31 @@ class RemediationTest {
     }
 
     @Test
+    fun `an AI admin fix waits for the person's approval, and a no runs nothing`() {
+        if (!isWindows) return
+        for (answer in listOf(AiApproval.Answer.DECLINED, AiApproval.Answer.TIMED_OUT, AiApproval.Answer.NO_DISPLAY)) {
+            val journal = tempJournal()
+            val r = Remediator.apply(smb1Fix, smb1, Actor.AI, Settings(allowAiFixes = true), journal, neverRun) { _, _, _ -> answer }
+            assertTrue(r.status == FixStatus.CANCELLED || r.status == FixStatus.REFUSED, "$answer -> ${r.status}")
+            assertFalse(journal.exists(), "$answer must leave no log entry")
+        }
+    }
+
+    @Test
+    fun `the person pressing Fix is never shown the AI approval window`() {
+        if (!isWindows) return
+        var asked = false
+        Remediator.apply(smb1Fix, smb1, Actor.USER, Settings(), tempJournal(), { _, _, _ -> FixRunner.Run(listOf("result=ok")) }) { _, _, _ ->
+            asked = true; AiApproval.Answer.APPROVED
+        }
+        assertFalse(asked)
+    }
+
+    @Test
     fun `a declined UAC prompt changes nothing and is not logged`() {
         if (!isWindows) return
         val journal = tempJournal()
-        val r = Remediator.apply(smb1Fix, smb1, Actor.USER, Settings(), journal) { _, _, _ -> FixRunner.Run(emptyList(), cancelled = true) }
+        val r = Remediator.apply(smb1Fix, smb1, Actor.USER, Settings(), journal, runner = { _, _, _ -> FixRunner.Run(emptyList(), cancelled = true) })
         assertEquals(FixStatus.CANCELLED, r.status)
         assertFalse(journal.exists())
     }
@@ -174,9 +195,9 @@ class RemediationTest {
     @Test
     fun `a script error is a failure that carries its message`() {
         if (!isWindows) return
-        val r = Remediator.apply(smb1Fix, smb1, Actor.USER, Settings(), tempJournal()) { _, _, _ ->
+        val r = Remediator.apply(smb1Fix, smb1, Actor.USER, Settings(), tempJournal(), runner = { _, _, _ ->
             FixRunner.Run(listOf("result=error", "error=Access is denied"))
-        }
+        })
         assertEquals(FixStatus.FAILED, r.status)
         assertTrue(r.message.contains("Access is denied"))
     }
