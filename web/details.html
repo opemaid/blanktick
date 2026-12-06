@@ -588,7 +588,7 @@
       <p class="sec-no"><span aria-hidden="true">08</span> Download</p>
       <h2 id="download-h">Download it, then check what you downloaded</h2>
       <dl class="spec" aria-label="Release summary">
-        <div><dt>Version</dt><dd>0.2.0</dd></div>
+        <div><dt>Version</dt><dd>0.2.1</dd></div>
         <div><dt>Platform</dt><dd>Windows &middot; x64</dd></div>
         <div><dt>Formats</dt><dd>.msi installer &middot; portable .zip</dd></div>
         <div><dt>Code-signed</dt><dd>No</dd></div>
@@ -640,24 +640,24 @@
       <li class="step">
         <h3><span class="step-no" aria-hidden="true">Step 1</span> Download</h3>
         <p class="dl-row">
-          <a class="cta cta-big" href="https://dl.blanktick.org/Blanktick-0.2.0-win-x64.msi" download><svg class="cta-tick" aria-hidden="true" focusable="false"><use href="#tick"/></svg><span>Download Blanktick 0.2.0 for Windows <span class="cta-meta">x64 &middot; installer</span></span></a>
+          <a class="cta cta-big" href="https://dl.blanktick.org/Blanktick-0.2.1-win-x64.msi" download><svg class="cta-tick" aria-hidden="true" focusable="false"><use href="#tick"/></svg><span>Download Blanktick 0.2.1 for Windows <span class="cta-meta">x64 &middot; installer</span></span></a>
         </p>
         <p class="small">Installs for your account only, so it needs no administrator
           rights. Adds Blanktick to the Start menu and to Installed apps, where it
           uninstalls like anything else. No service is registered.</p>
         <p class="small">Would rather not install anything?
-          <a href="https://dl.blanktick.org/Blanktick-0.2.0-win-x64.zip" download>Get the portable .zip</a>
+          <a href="https://dl.blanktick.org/Blanktick-0.2.1-win-x64.zip" download>Get the portable .zip</a>
           &mdash; extract the whole folder first (right-click &rarr; Extract All), then
           run <code>Blanktick\Blanktick.exe</code>. Running it from inside the zip will fail.</p>
       </li>
 
       <li class="step">
         <h3><span class="step-no" aria-hidden="true">Step 2</span> Then check the hash</h3>
-<pre class="term" tabindex="0"><span class="prompt">PS&gt;</span> Get-FileHash .\Blanktick-0.2.0-win-x64.msi -Algorithm SHA256</pre>
+<pre class="term" tabindex="0"><span class="prompt">PS&gt;</span> Get-FileHash .\Blanktick-0.2.1-win-x64.msi -Algorithm SHA256</pre>
         <p class="hash-lead">It should print, exactly:</p>
-<pre class="hash">83E17BDC68E80178088401EB6273BF54BE8B2DF34D61AA934A1B27B3F69A9DE8</pre>
+<pre class="hash">701CBC695E2304C4344CF6E326ADC9A9E3D9ECE15C56F2425E9F449EBC1B58E3</pre>
         <p class="small">For the portable .zip:
-          <code class="hash-inline">0D2644185032D5EE1F69FEF4E15CC51724ECA6E4DCD9055EBA14B6B59EEA2F92</code></p>
+          <code class="hash-inline">F16AFBFD2ACAF91D1D5B8F148412069C0015520D1B9D1BCA85943D9C58604CC3</code></p>
         <div class="warn">
           <p class="warn-h"><strong>This proves less than it looks like it does.</strong></p>
           <p>

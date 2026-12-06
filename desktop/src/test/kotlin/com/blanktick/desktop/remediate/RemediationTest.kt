@@ -33,6 +33,19 @@ class RemediationTest {
     }
 
     @Test
+    fun `the catalog size matches what README, site and Store listing promise`() {
+        // Public copy says "N fixes are automatic, M guided" and "for R findings it can make
+        // the change itself". Change those texts when this fails, not this test.
+        val auto = FixCatalog.all.filter { it.mode == FixMode.AUTOMATIC }
+        val guided = FixCatalog.all.filter { it.mode == FixMode.GUIDED }
+        val autoRules = auto.map { it.ruleId }.toSet().size
+        assertEquals(
+            "automatic=49 guided=16 autoRules=39",
+            "automatic=${auto.size} guided=${guided.size} autoRules=$autoRules"
+        )
+    }
+
+    @Test
     fun `fix ids are unique`() {
         val dupes = FixCatalog.all.groupBy { it.id }.filter { it.value.size > 1 }.keys
         assertTrue(dupes.isEmpty(), "duplicate fix ids: $dupes")

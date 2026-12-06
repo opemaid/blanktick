@@ -5,12 +5,12 @@
   "description": "Windows PC security posture incl. AI-agent risks, with opt-in fixes and undo. Offline.",
   "repository": { "url": "https://github.com/opemaid/blanktick", "source": "github" },
   "websiteUrl": "https://blanktick.org",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/opemaid/blanktick/releases/download/v0.2.0/Blanktick-0.2.0.mcpb",
-      "fileSha256": "28b40448f0bcd6e92644caf587e8307659f2fdb7adbbd26debd37d9de8d677a4",
+      "identifier": "https://github.com/opemaid/blanktick/releases/download/v0.2.1/Blanktick-0.2.1.mcpb",
+      "fileSha256": "e251eb9f82c668bc15b6a4c4f7e0f1618f40f025cc890441f211bd1140f9b84b",
       "transport": { "type": "stdio" }
     }
   ]

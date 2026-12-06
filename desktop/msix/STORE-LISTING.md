@@ -1,6 +1,6 @@
-# Microsoft Store submission — Blanktick 0.2.0
+# Microsoft Store submission — Blanktick 0.2.1
 
-Package: `desktop/build/msix/Blanktick-0.2.0.0-x64.msix`, built by `tools/build-msix.sh`
+Package: `desktop/build/msix/Blanktick-0.2.1.0-x64.msix`, built by `tools/build-msix.sh`
 (identity `Blanktick.Blanktick`, publisher `CN=F25B47F8-C5F9-48BF-96CC-BE514754A452`).
 It is unsigned on purpose: the Store signs MSIX packages when they are certified.
 
@@ -118,7 +118,7 @@ from `--preview` mode (sample data, fixes refused there) so no real machine is s
 ## 4. Claims kept out of the listing
 
 "100% protection", "removes viruses", "replaces Windows Security", "blocks all", "fixes
-everything". Blanktick fixes settings from a fixed catalog (42 automatic, 16 guided); the
+everything". Blanktick fixes settings from a fixed catalog (49 automatic, 16 guided); the
 "Have Defender deal with what it found" fix asks Defender to act, so removal is Defender's.
 Live protection is described as a preview that runs while the app is open, because that
 is what the code does. "AI can fix your PC" always carries "only if you switch it on".
