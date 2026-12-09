@@ -4,8 +4,8 @@
   <a href="https://blanktick.org"><img src="design/social/og-github-social-preview-1280x640.png" alt="Blanktick — a green tick can mean “we checked, it’s fine.” Or it can mean “we never looked.”" width="820"></a>
 </p>
 
-<p align="center"><b>Blanktick, your antivirus built for AI.</b><br>
-It finds where bad AI can get into your PC, and lets your own AI agent help you shut the gaps.<br>
+<p align="center"><b>Blanktick secures AI.</b><br>
+It finds the AI agents, model servers, AI keys and AI tools on your PC that attackers can use, and fixes them with one click you can undo.<br>
 <a href="https://blanktick.org">blanktick.org</a> · Free · Open source · Offline · Windows</p>
 
 <p align="center"><b>Install on Windows:</b>
