@@ -883,7 +883,67 @@ data class AiFacts(
     val recallDisabled: Boolean? = null,
     /** Whether Recall's local snapshot store exists on disk, and how much is in it. */
     val recallStorePresent: Boolean? = null,
-    val recallArtifactCount: Int? = null
+    val recallArtifactCount: Int? = null,
+    /**
+     * Chatbots and agents protected by the Blanktick AI Guard library, read from
+     * the guard's heartbeat files. Empty list = the guard folder was read and no
+     * bot uses it; `null` = not read.
+     */
+    val guardedBots: List<GuardedBot>? = null,
+    /**
+     * AI model files that would run code when loaded (Python pickles naming os.system,
+     * subprocess, eval ...). Empty = the usual model folders were read and none were found;
+     * `null` = not read.
+     */
+    val unsafeModelFiles: List<UnsafeModelFile>? = null,
+    /** How many pickle-format model files were read to reach [unsafeModelFiles]. */
+    val modelFilesScanned: Int? = null,
+    /** AI apps installed on this PC (chat apps, local model runners, AI code editors). */
+    val aiApps: List<String>? = null,
+    /**
+     * MCP servers whose configuration changed since Blanktick last saw them (different
+     * program, arguments or settings under the same name). Empty = none changed.
+     */
+    val changedMcpServers: List<String>? = null
+)
+
+/** A model file whose loading would execute the listed functions. */
+data class UnsafeModelFile(
+    val path: String,
+    /** e.g. "os.system", "builtins.eval": what loading the file would call. */
+    val imports: List<String>
+)
+
+/**
+ * One bot protected by Blanktick AI Guard. The guard runs inside the bot; these
+ * are the facts it leaves on disk. No message text is ever in them.
+ */
+data class GuardedBot(
+    val name: String,
+    /** "block" stops attacks; "monitor" only records them. */
+    val mode: String,
+    /** ISO-8601 UTC time of the guard's last heartbeat, if it has one. */
+    val lastSeen: String?,
+    val blockedLast7Days: Int,
+    val flaggedLast7Days: Int,
+    /** First line of the shared security log whose hash chain breaks; 0 = intact. */
+    val logBrokenAtLine: Int,
+    val guardVersion: String?,
+    val program: String?,
+    /** Local AI detector model in use; null = rules only; "error: ..." = configured but failed to load. */
+    val detector: String? = null,
+    /** Last "test my bot" run: share of known attacks caught (0..1), null = never run. */
+    val selfTestCatchRate: Double? = null,
+    /** Share of ordinary messages the same run wrongly blocked (0..1). */
+    val selfTestFalseAlarmRate: Double? = null,
+    /** ISO-8601 time of that run. */
+    val selfTestTime: String? = null,
+    /** Agent tools whose definition changed since they were approved. */
+    val toolsChanged: Int = 0,
+    /** Agent tools whose description contains instructions aimed at the AI. */
+    val toolsPoisoned: Int = 0,
+    /** Whether the bot limits which tools its AI may call (allow / ask / deny rules). */
+    val toolPolicy: Boolean = false
 )
 
 /**

@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.blanktick.core.model.ScoredFinding
 import com.blanktick.core.model.Severity
+import com.blanktick.core.rules.OwaspAi
 
 /**
  * Shared surfaces.
@@ -446,6 +447,9 @@ fun FindingCard(scored: ScoredFinding, onClick: (() -> Unit)? = null) {
                             color = c.kelp,
                             fontWeight = FontWeight.SemiBold
                         )
+                        OwaspAi.label(f.ruleId)?.let {
+                            Text("OWASP: $it", style = MaterialTheme.typography.bodySmall, color = c.inkFaint)
+                        }
                     }
                 }
                 FixBar(f)
@@ -456,7 +460,8 @@ fun FindingCard(scored: ScoredFinding, onClick: (() -> Unit)? = null) {
                     TextLink(if (copied) "Copied" else "Copy") {
                         clip.setText(
                             androidx.compose.ui.text.AnnotatedString(
-                                "${f.title} [${f.key}, ${f.severity}]\n\n${f.detail}\n\nWhat to do: ${f.remediation}"
+                                "${f.title} [${f.key}, ${f.severity}]\n\n${f.detail}\n\nWhat to do: ${f.remediation}" +
+                                    (OwaspAi.label(f.ruleId)?.let { "\n\nOWASP: $it" } ?: "")
                             )
                         )
                         copied = true

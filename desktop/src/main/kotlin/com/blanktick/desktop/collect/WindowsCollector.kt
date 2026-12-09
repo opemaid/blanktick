@@ -12,6 +12,7 @@ import com.blanktick.core.model.HardeningFacts
 import com.blanktick.core.model.InstalledProgram
 import com.blanktick.core.model.CredentialBearingFile
 import com.blanktick.core.model.ListeningPort
+import com.blanktick.core.model.GuardedBot
 import com.blanktick.core.model.McpServer
 import com.blanktick.core.model.ProcessImage
 import com.blanktick.core.model.RemoteAccessService
@@ -577,7 +578,40 @@ internal class WindowsCollector internal constructor(
             },
             recallDisabled = bool("ai.recallDisabled"),
             recallStorePresent = bool("ai.recallStorePresent"),
-            recallArtifactCount = int("ai.recallArtifacts")
+            recallArtifactCount = int("ai.recallArtifacts"),
+            guardedBots = if (one("ai.guardRead") == null) null else all("ai.guardBot").orEmpty().mapNotNull { row ->
+                val f = row.split('\t')
+                val name = f.getOrNull(0)?.trim()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                GuardedBot(
+                    name = DisplaySafe.label(name),
+                    mode = f.getOrNull(1)?.trim()?.lowercase()?.takeIf { it == "block" || it == "monitor" } ?: "block",
+                    lastSeen = f.getOrNull(2)?.trim()?.takeIf { it.isNotBlank() },
+                    blockedLast7Days = f.getOrNull(3)?.trim()?.toIntOrNull() ?: 0,
+                    flaggedLast7Days = f.getOrNull(4)?.trim()?.toIntOrNull() ?: 0,
+                    logBrokenAtLine = f.getOrNull(5)?.trim()?.toIntOrNull() ?: 0,
+                    guardVersion = f.getOrNull(6)?.trim()?.takeIf { it.isNotBlank() },
+                    program = f.getOrNull(7)?.trim()?.takeIf { it.isNotBlank() }?.let { DisplaySafe.label(it) },
+                    detector = f.getOrNull(8)?.trim()?.takeIf { it.isNotBlank() }?.let { DisplaySafe.label(it) },
+                    selfTestCatchRate = f.getOrNull(9)?.trim()?.toDoubleOrNull(),
+                    selfTestFalseAlarmRate = f.getOrNull(10)?.trim()?.toDoubleOrNull(),
+                    selfTestTime = f.getOrNull(11)?.trim()?.takeIf { it.isNotBlank() },
+                    toolsChanged = f.getOrNull(12)?.trim()?.toIntOrNull() ?: 0,
+                    toolsPoisoned = f.getOrNull(13)?.trim()?.toIntOrNull() ?: 0,
+                    toolPolicy = f.getOrNull(14)?.trim().equals("True", ignoreCase = true)
+                )
+            },
+            unsafeModelFiles = modelScan?.unsafe,
+            modelFilesScanned = modelScan?.scanned,
+            aiApps = if (one("ai.appsRead") == null) null
+                else all("ai.app").orEmpty().map { DisplaySafe.label(it.trim()) }.filter { it.isNotBlank() }.distinct().sorted(),
+            changedMcpServers = mcpChanges(
+                all("ai.mcpServer").orEmpty().mapNotNull { row ->
+                    val f = row.split('\t')
+                    val name = f.getOrNull(0)?.trim()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val fp = f.getOrNull(3)?.trim()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    "${f.getOrNull(2)?.trim().orEmpty()}|$name" to fp
+                }.toMap()
+            )?.map { DisplaySafe.label(it.substringAfterLast('|')) }
         )
     }
 
@@ -962,6 +996,18 @@ internal class WindowsCollector internal constructor(
     }
 
     /** Compared once per scan and remembered — see [NetworkBaseline]. Wi-Fi only. */
+    /**
+     * Model files are read from disk here (Kotlin, not the PowerShell probe): reading pickle
+     * opcodes needs a parser, not a cmdlet. Skipped for a supplied probe (tests), which must
+     * not read this computer's Downloads folder.
+     */
+    private val modelScan: ModelFileScan.Result? by lazy {
+        if (probeOverride != null) null else runCatching { ModelFileScan.scan() }.getOrNull()
+    }
+
+    private fun mcpChanges(current: Map<String, String>): List<String> =
+        if (probeOverride != null) emptyList() else McpBaseline.compareAndRemember(current)
+
     private val routerVerdict: NetworkBaseline.Verdict? by lazy {
         if (onWifi() != true) null else NetworkBaseline.compareAndRemember(one("wifi.ssid"), routerMac)
     }

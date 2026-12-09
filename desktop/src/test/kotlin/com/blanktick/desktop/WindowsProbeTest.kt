@@ -216,7 +216,7 @@ class WindowsProbeTest {
 
         assertEquals(
             sortedSetOf(
-                "ai.configsRead", "ai.configSecrets", "ai.mcpServer",
+                "ai.configsRead", "ai.app", "ai.appsRead", "ai.configSecrets", "ai.mcpServer", "ai.guardBot", "ai.guardRead",
                 "ai.recallArtifacts", "ai.recallDisabled", "ai.recallStorePresent",
                 "acct.admin", "acct.adminEnumerated", "acct.currentPasswordRequired", "acct.guestEnabled",
                 "acct.passwordless", "acct.sessionIsAdmin", "acct.userCount",

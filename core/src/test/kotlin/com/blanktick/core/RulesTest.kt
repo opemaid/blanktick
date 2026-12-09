@@ -258,7 +258,9 @@ object Snapshots {
                 mcpServers = emptyList(),
                 configsWithCredentials = emptyList(),
                 recallStorePresent = false,
-                recallDisabled = null
+                recallDisabled = null,
+                // The guard folder was read and no bot on this machine uses AI Guard.
+                guardedBots = emptyList()
             ),
             // Two of the listening sockets are permitted inbound by a firewall
             // rule, which is the real shape of a developer machine.

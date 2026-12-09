@@ -370,6 +370,14 @@ object FixCatalog {
             needsAdmin = { false },
             applies = { t -> t.evidence["process"].orEmpty().contains("ollama", ignoreCase = true) }
         ),
+        Fix(
+            id = "ai-guard-block", ruleId = "DSK-AI-007",
+            title = "Make AI Guard block attacks on these chatbots",
+            whatChanges = "Sets the bots' mode to \"block\" in Blanktick AI Guard's policy " +
+                "(%APPDATA%\\Blanktick\\ai-guard\\policy.json). Running bots pick it up within seconds.",
+            needsAdmin = { false },
+            applies = { t -> t.evidence["bots"].orEmpty().isNotBlank() }
+        ),
 
         // ---- guided: Blanktick opens the page, the person acts ---------------
         guided("open-core-isolation", "DSK-VBS-001", "Open Core isolation settings"),

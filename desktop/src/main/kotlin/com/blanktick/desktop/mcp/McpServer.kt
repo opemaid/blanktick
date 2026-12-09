@@ -576,7 +576,23 @@ class McpServer(
                         appendLine("[${f.severity}] ${f.ruleId}  ${f.title}   (-${s.deduction})")
                         appendLine("  what:  ${f.detail}")
                         appendLine("  fix:   ${f.remediation}")
+                        com.blanktick.core.rules.OwaspAi.label(f.ruleId)?.let { appendLine("  owasp: $it") }
                     }
+            }
+
+            // Informational findings cost nothing and need nothing, but the app shows them
+            // ("worth knowing"), so an assistant reading this should see them too - e.g.
+            // "AI Guard stopped 3 attacks on your chatbots this week".
+            val info = result.findings.filterNot { it.finding.severity.isActionable }
+            if (info.isNotEmpty()) {
+                appendLine()
+                appendLine("WORTH KNOWING (${info.size}) - no action needed, no effect on the score:")
+                info.forEach { s ->
+                    appendLine()
+                    appendLine("[INFO] ${s.finding.ruleId}  ${s.finding.title}")
+                    appendLine("  what:  ${s.finding.detail}")
+                    com.blanktick.core.rules.OwaspAi.label(s.finding.ruleId)?.let { appendLine("  owasp: $it") }
+                }
             }
 
             appendLine()

@@ -40,7 +40,7 @@ class RemediationTest {
         val guided = FixCatalog.all.filter { it.mode == FixMode.GUIDED }
         val autoRules = auto.map { it.ruleId }.toSet().size
         assertEquals(
-            "automatic=49 guided=16 autoRules=39",
+            "automatic=50 guided=16 autoRules=40",
             "automatic=${auto.size} guided=${guided.size} autoRules=$autoRules"
         )
     }
