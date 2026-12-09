@@ -37,7 +37,7 @@ Defender is good at malware. It will not tell you that Remote Desktop is on,
 that a root certificate was added after your laptop left the factory, or that a
 program you uninstalled in 2023 still starts at boot.
 
-That gap is the product. Most of Blanktick's **76 desktop checks** have no
+That gap is the product. Most of Blanktick's **83 desktop checks** have no
 counterpart in Windows Security, because they are configuration questions — and
 configuration is what an attacker changes once they are already in.
 
@@ -274,7 +274,7 @@ The project has three rules that are not up for negotiation.
 
 | Version | Platform | Formats | Code-signed | Admin rights | Price |
 |---|---|---|---|---|---|
-| 0.2.1 | Windows · x64 | .msi installer · portable .zip | No | Not needed to install; a fix that changes an admin setting asks Windows for that one change | Free |
+| 0.3.0 | Windows · x64 | .msi installer · portable .zip | No | Not needed to install; a fix that changes an admin setting asks Windows for that one change | Free |
 
 > **Windows will warn you. That is correct.** You will see *"Windows protected
 > your PC"* and you will need *More info → Run anyway*. That is SmartScreen,
@@ -287,29 +287,29 @@ We are not going to tell you to click past a security warning — that is the
 habit every piece of malware relies on. Here is what to do instead.
 
 **Step 1 — Download.**
-[Blanktick 0.2.1 for Windows (x64 installer)](https://dl.blanktick.org/Blanktick-0.2.1-win-x64.msi).
+[Blanktick 0.3.0 for Windows (x64 installer)](https://dl.blanktick.org/Blanktick-0.3.0-win-x64.msi).
 Installs for your account only, so it needs no administrator rights. Adds
 Blanktick to the Start menu and to Installed apps, where it uninstalls like
 anything else. No service is registered.
 
 Would rather not install anything?
-[Get the portable .zip](https://dl.blanktick.org/Blanktick-0.2.1-win-x64.zip) —
+[Get the portable .zip](https://dl.blanktick.org/Blanktick-0.3.0-win-x64.zip) —
 extract the whole folder first (right-click → Extract All), then run
 `Blanktick\Blanktick.exe`. Running it from inside the zip will fail.
 
 **Step 2 — Then check the hash.**
 
 ```
-PS> Get-FileHash .\Blanktick-0.2.1-win-x64.msi -Algorithm SHA256
+PS> Get-FileHash .\Blanktick-0.3.0-win-x64.msi -Algorithm SHA256
 ```
 
 It should print, exactly:
 
 ```
-701CBC695E2304C4344CF6E326ADC9A9E3D9ECE15C56F2425E9F449EBC1B58E3
+C4371DFCE87CA59F9C0619ED70FD0695080F0B464887402F4F92FE8975B0C104
 ```
 
-For the portable .zip: `F16AFBFD2ACAF91D1D5B8F148412069C0015520D1B9D1BCA85943D9C58604CC3`
+For the portable .zip: `4BF3598AAEFED01D7D081B992ECB5DA6B727293361332DAFC3CD243F4D92E300`
 
 > **This proves less than it looks like it does.** The file and the hash are
 > served by the same website. Anyone who can replace the download can replace

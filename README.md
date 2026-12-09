@@ -10,8 +10,8 @@ It finds where bad AI can get into your PC, and lets your own AI agent help you 
 
 <p align="center"><b>Install on Windows:</b>
 <a href="https://apps.microsoft.com/detail/9MW3G5H3RF3M">Microsoft Store</a> (signed by Microsoft) ·
-<a href="https://dl.blanktick.org/Blanktick-0.2.1-win-x64.msi">.msi installer</a> ·
-<a href="https://dl.blanktick.org/Blanktick-0.2.1-win-x64.zip">portable .zip</a> ·
+<a href="https://dl.blanktick.org/Blanktick-0.3.0-win-x64.msi">.msi installer</a> ·
+<a href="https://dl.blanktick.org/Blanktick-0.3.0-win-x64.zip">portable .zip</a> ·
 or <code>winget install 9MW3G5H3RF3M -s msstore</code></p>
 
 <p align="center"><img src="design/readme/claude-checks-a-pc.gif" alt="A real Claude Code session: Claude runs a Blanktick scan over MCP, reports the score alongside what could not be checked, and lists the 13 checks Windows would not answer." width="820"><br>
@@ -76,7 +76,7 @@ What it does not do: delete or quarantine anything, block every attack, or repla
 Windows Security. The live rules run while the app is open and flag by default; they
 stop a process only if you turn that on.
 
-The rest of this README covers the other half (the whole-PC scan, the 76 Windows
+The rest of this README covers the other half (the whole-PC scan, the 83 Windows
 settings checks) and the design rule behind all of it: **"not checked" is a result.**
 When Blanktick can't look at something, it says so instead of showing a green tick.
 
@@ -151,10 +151,10 @@ If that *passes*, the gate is dead and its silence means nothing.
 
 | Component | State |
 |---|---|
-| `core/` — scoring engine, rules, filters, URL analysis, EXIF | **Builds. 356 tests, 0 failures.** |
+| `core/` — scoring engine, rules, filters, URL analysis, EXIF | **Builds. 370 tests, 0 failures.** |
 | `app/` — Android, Compose | **Builds. 26.6 MB APK produced. 30 tests, 0 failures.** |
-| `desktop/` — Compose Multiplatform | **Builds and runs. `Blanktick.exe` produced. 111 tests, 0 failures.** |
-| Windows collector | **Runs on real hardware.** 70 of the then 92 checks answered on the dev machine, **0 not checkable**, 22 that do not apply to it (measured 2026-11-03 on the packaged 0.1.3 build; 93 checks since 0.2.1). |
+| `desktop/` — Compose Multiplatform | **Builds and runs. `Blanktick.exe` produced. 117 tests, 0 failures.** |
+| Windows collector | **Runs on real hardware.** 70 of the then 92 checks answered on the dev machine, **0 not checkable**, 22 that do not apply to it (measured 2026-11-03 on the packaged 0.1.3 build; 100 checks since 0.3.0). |
 | macOS collector | **Written, never executed.** No Mac available. |
 | Linux collector | **Written, exercised only under WSL.** Not a real desktop session. |
 | Intel bundle pipeline (Python → Kotlin ×2) | **Working. Cross-language parity proven.** |
@@ -162,7 +162,7 @@ If that *passes*, the gate is dead and its silence means nothing.
 | `design/` — tokens, interactive prototype | **Working.** |
 | `ios/BlanktickCore/` — Swift mirror | **Written, not compiled.** No Swift toolchain on Windows. |
 
-**532 tests across the JVM modules, 0 failures.** core (356), desktop (111) and sensor (35) re-run on 2026-12-05 for the 0.2.1 release; the Android app (30) was last run with `gradlew check` on 2026-09-25.
+**552 tests across the JVM modules, 0 failures.** core (370), desktop (117) and sensor (35) re-run on 2026-12-09 for the 0.3.0 release; the Android app (30) was last run with `gradlew check` on 2026-09-25.
 
 **Honest caveats.** The Swift sources mirror the Kotlin line for line and pin the
 identical hash vectors, but have never been through a compiler — a reviewed
@@ -186,14 +186,14 @@ its root, to Microsoft Defender's engine (`MpCmdRun -Scan -ScanType 3
 from the score because a full drive takes 30 minutes to hours. Without Defender
 it says nothing was scanned rather than calling the PC clean.
 
-**93 checks in total.** Coverage per platform, measured by `PlatformCoverageTest`
+**100 checks in total.** Coverage per platform, measured by `PlatformCoverageTest`
 rather than estimated:
 
 | Platform | Eligible | Run on an *idealised* device | Not checkable |
 |---|---|---|---|
-| Android | 29 | 29 | 64 (rules with no Android equivalent) |
-| iPhone | 15 | 12 | 81 |
-| Desktop | 76 | 75 | 18 |
+| Android | 29 | 29 | 71 (rules with no Android equivalent) |
+| iPhone | 15 | 12 | 88 |
+| Desktop | 83 | 75 | 25 |
 
 Those are fixture numbers — a device that answers every question it can. **A real
 machine answers fewer.** On the development laptop (Windows 11 Home, standard user,
@@ -413,7 +413,7 @@ offline phishing-link checker.
 core/                Pure Kotlin/JVM · no I/O · no Android · no network
   model/             DeviceSnapshot, DesktopFacts, Finding, Severity, Category
   scoring/           ScoringEngine + ScoringPolicy  (the normative one)
-  rules/             93 rules, stable IDs, platform-gated
+  rules/             100 rules, stable IDs, platform-gated
   filters/           BloomFilter, SortedHashSet64, Hashing
   analysis/          UrlAnalyzer, Punycode, Confusables, PublicSuffix, ExifGps
 app/                 Android · Compose · collectors only
@@ -695,7 +695,7 @@ log). Two apply and undo a fix, and only if the user allowed it in Settings. `do
 [one-minute video of the setup](ad/blanktick-claude-mcp/renders/video.mp4).
 
 Claude Desktop users can install the one-click extension (`tools/build-mcpb.sh`
-builds `Blanktick-0.2.1.mcpb`). In Claude Code:
+builds `Blanktick-0.3.0.mcpb`). In Claude Code:
 
 ```
 /plugin marketplace add opemaid/blanktick

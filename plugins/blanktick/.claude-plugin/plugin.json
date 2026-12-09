@@ -1,6 +1,6 @@
 {
   "name": "blanktick",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Security posture of this Windows PC over MCP (scan, raw facts, coverage, history) plus fixes from Blanktick's reviewed catalog, which an assistant may apply only if you allow it in Blanktick's Settings.",
   "author": { "name": "Blanktick" },
   "homepage": "https://blanktick.org",

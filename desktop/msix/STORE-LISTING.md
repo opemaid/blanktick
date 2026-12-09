@@ -1,6 +1,6 @@
-# Microsoft Store submission — Blanktick 0.2.1
+# Microsoft Store submission — Blanktick 0.3.0
 
-Package: `desktop/build/msix/Blanktick-0.2.1.0-x64.msix`, built by `tools/build-msix.sh`
+Package: `desktop/build/msix/Blanktick-0.3.0.0-x64.msix`, built by `tools/build-msix.sh`
 (identity `Blanktick.Blanktick`, publisher `CN=F25B47F8-C5F9-48BF-96CC-BE514754A452`).
 It is unsigned on purpose: the Store signs MSIX packages when they are certified.
 
@@ -80,17 +80,18 @@ Private by design: Blanktick has no network code. Nothing is uploaded, there's n
 
 Blanktick works alongside Windows Security. Keep Windows Security switched on.
 
-**What's new in this version:** Blanktick now fixes what it finds. Press Fix on a finding to see exactly what will change, confirm, and it's done, with Undo in Recent fixes. 40+ automatic fixes, guided fixes for the rest, and a "Get help from an AI assistant" button when there's no one-click fix. Your AI agent can apply fixes too, but only if you switch that on in Settings. Text can now be selected and copied anywhere in the app.
+**What's new in this version:** Four new AI checks. Blanktick now finds downloaded AI model files that can run code when they're opened, warns when an AI tool (MCP server) you use has changed since your last scan, lists the AI apps installed on your PC, and tells you if a chatbot you protect with Blanktick AI Guard has never been tested or failed its test. Every AI finding is linked to the OWASP AI risk lists. Still fully offline.
 
 **Features (up to 20, ≤ 200 chars each):**
 - One-click fixes for 40+ security problems, each shown before it runs
 - Undo any fix from Recent fixes; every change is logged with what it replaced
 - Guided fixes open the exact Windows page when only you can make the change
 - Finds where bad AI can get into your PC: hijackable agents, exposed AI models, leaked AI keys
+- Spots AI model files that can run code when opened, and AI tools that changed since your last scan
 - Your AI agent can explain results and, if you allow it, apply fixes for you
 - Admin changes always go through the Windows permission prompt
 - Shows what it checked and what it couldn't check, each with a reason
-- 76 Windows security settings checked offline
+- 83 Windows security settings checked offline
 - Live protection preview for ransomware, credential theft and hacker remote control
 - Scans your whole PC: every file on every drive, with Microsoft Defender's engine
 - Link checker for look-alike and phishing addresses
