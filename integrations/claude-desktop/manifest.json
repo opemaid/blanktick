@@ -3,7 +3,7 @@
   "name": "blanktick",
   "display_name": "Blanktick",
   "version": "0.3.0",
-  "description": "Ask Claude how secure this PC is, get answers read off the machine, and fix what it finds with your permission. Offline.",
+  "description": "Blanktick protects your AI. Ask Claude how well the AI on this PC is protected, and fix what it finds with your permission. Offline.",
   "long_description": "Blanktick is an offline security scanner and fixer for Windows. This extension runs it as a local MCP server over stdio: no socket is opened. Eleven tools are questions (scan, raw facts, coverage, history, the fixes available, a fix preview with its exact script, the fix log). Two change the machine, apply a fix and undo a fix, and they refuse unless you turn on 'Let AI assistants apply fixes' in Blanktick's Settings, which is off by default. Fixes come only from Blanktick's reviewed catalog; ones that need administrator rights still show the Windows prompt; every change is logged with what it replaced and can be undone. Results report what could not be checked as well as what passed, so 'could not look' is never rounded to 'fine'. Scan history is off until you turn it on in Settings.",
   "author": {
     "name": "Blanktick",

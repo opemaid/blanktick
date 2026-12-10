@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.opemaid/blanktick",
   "title": "Blanktick",
-  "description": "Windows PC security posture incl. AI-agent risks, with opt-in fixes and undo. Offline.",
+  "description": "Blanktick protects your AI: agent, model, key and MCP risks on Windows, fixed with undo. Offline.",
   "repository": { "url": "https://github.com/opemaid/blanktick", "source": "github" },
   "websiteUrl": "https://blanktick.org",
   "version": "0.3.0",

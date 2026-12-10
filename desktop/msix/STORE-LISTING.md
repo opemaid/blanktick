@@ -50,25 +50,26 @@ already carries it.
 
 ## 3. Listing (English)
 
-Positioning (2026-12-09, his call): **Blanktick secures AI.** Every line leads with AI
-security; the Windows checks are framed as securing the PC your AI runs on.
+Positioning (2026-12-10, his call): **Blanktick protects your AI.** Everything is AI
+protection; the Windows checks are framed as protecting the PC your AI runs on.
+(Replaces "Blanktick secures AI", 2026-12-09.) No "AI Guard" brand: say "Blanktick for bots".
 
 **Product name:** Blanktick
 
 **Short description:**
-Blanktick secures the AI on your PC. It finds AI agents that can be hijacked, AI model servers open to your network, AI keys left in plain text and AI tools that changed behind your back, then fixes them with one click you can undo. Free, offline, no account.
+Blanktick protects your AI. It finds AI agents that can be hijacked, AI model servers open to your network, AI keys left in plain text and AI tools that changed behind your back, then fixes them with one click you can undo. Free, offline, no account.
 
 **Description:**
-Blanktick secures AI.
+Blanktick protects your AI.
 
 Your PC runs AI now: Claude, ChatGPT, Copilot, local models, agents that read your files and run commands. Every one of them is a new way in. Antivirus looks for virus files. It doesn't look at what your AI can reach, what it's allowed to run, or who else can talk to it. Blanktick does.
 
-What Blanktick secures:
+What Blanktick protects:
 • AI agents: finds assistants that a web page, email or document could hijack with hidden instructions (prompt injection), and shows which tools your AI can run without asking you
 • AI models: finds local model servers like Ollama and LM Studio left open to your whole network, and downloaded model files that can run code when they're opened
 • AI keys: finds API keys sitting in plain text in AI settings files, where any program can read them
 • AI tools: warns when an AI tool (MCP server) you use has changed since your last scan, and lists every AI app on your PC
-• Your chatbots: if you protect a chatbot with Blanktick AI Guard, tells you whether it has been tested and whether it's actually blocking attacks
+• Your chatbots and agents: Blanktick for bots, a free library you add to your own bot, stops prompt injection and blocks actions on other people's accounts inside the bot; the app tells you whether each bot has been tested and whether it's actually blocking attacks
 • The PC your AI runs on: 83 Windows checks for the weak spots a hijacked AI agent or AI-written malware would use: firewall, Microsoft Defender, SMBv1, Office macros, startup entries, the hosts file and more
 
 Fix it in one click, and stay in control:
@@ -79,20 +80,20 @@ Fix it in one click, and stay in control:
 
 Also included: live protection (preview) that flags an AI assistant being made to run commands, ransomware-style file changes and credential theft while the app is open; a whole-PC scan with Microsoft Defender's engine; a link checker; and a breached-password checker that never sends your password anywhere.
 
-Securing AI shouldn't mean sending your data somewhere. Blanktick has no network code, and its build fails if any gets in. Nothing is uploaded. No account, no ads. It's open source, so you can check.
+Protecting your AI shouldn't mean sending your data somewhere. Blanktick has no network code, and its build fails if any gets in. Nothing is uploaded. No account, no ads. It's open source, so you can check.
 
 When Blanktick can't check something, it tells you why instead of showing a fake green tick. It works alongside Windows Security; keep Windows Security switched on.
 
-**What's new in this version:** Four new AI checks. Blanktick now finds downloaded AI model files that can run code when they're opened, warns when an AI tool (MCP server) you use has changed since your last scan, lists the AI apps installed on your PC, and tells you if a chatbot you protect with Blanktick AI Guard has never been tested or failed its test. Every AI finding is linked to the OWASP AI risk lists. Still fully offline.
+**What's new in this version:** Four new AI checks. Blanktick now finds downloaded AI model files that can run code when they're opened, warns when an AI tool (MCP server) you use has changed since your last scan, lists the AI apps installed on your PC, and tells you if a chatbot you protect with Blanktick for bots has never been tested or failed its test. Every AI finding is linked to the OWASP AI risk lists. Still fully offline.
 
 **Features (up to 20, ≤ 200 chars each):**
-- Secures the AI on your PC: agents, models, keys and AI tools
+- Protects your AI: agents, models, keys, AI tools and your own chatbots
 - Finds AI agents a web page, email or document could hijack (prompt injection)
 - Finds Ollama, LM Studio and other model servers open to your network
 - Finds AI API keys left in plain text where any program can read them
 - Spots AI model files that can run code when opened, and AI tools that changed since your last scan
 - Shows which tools your AI assistant can run without asking you
-- Tells you if a chatbot protected by Blanktick AI Guard was never tested or isn't blocking attacks
+- Tells you if a chatbot protected by Blanktick for bots was never tested or isn't blocking attacks
 - AI findings mapped to the OWASP Top 10 for LLM and agentic AI
 - One-click fixes for 40+ problems, each shown to you before it runs
 - Undo any fix; every change is logged with what it replaced
@@ -103,7 +104,7 @@ When Blanktick can't check something, it tells you why instead of showing a fake
 - Link checker and breached-password checker; nothing is sent anywhere
 - No network code, no account, no ads, open source
 
-**Search terms (max 7):** ai security, secure ai, prompt injection, ai agent security, mcp security, ollama security, windows security check
+**Search terms (max 7):** ai security, protect ai, prompt injection, ai agent security, mcp security, ollama security, windows security check
 
 **Copyright:** © 2026 Blanktick
 

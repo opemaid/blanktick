@@ -4,8 +4,9 @@
   <a href="https://blanktick.org"><img src="design/social/og-github-social-preview-1280x640.png" alt="Blanktick — a green tick can mean “we checked, it’s fine.” Or it can mean “we never looked.”" width="820"></a>
 </p>
 
-<p align="center"><b>Blanktick secures AI.</b><br>
-It finds the AI agents, model servers, AI keys and AI tools on your PC that attackers can use, and fixes them with one click you can undo.<br>
+<p align="center"><b>Blanktick protects your AI.</b><br>
+Inside your chatbots and agents, it stops prompt injection and blocks actions on other people's accounts.<br>
+On your PC, it finds the AI agents, model servers, AI keys and AI tools attackers can use, and fixes them with one click you can undo.<br>
 <a href="https://blanktick.org">blanktick.org</a> · Free · Open source · Offline · Windows</p>
 
 <p align="center"><b>Install on Windows:</b>
@@ -33,6 +34,19 @@ Any other MCP client: run `Blanktick.exe --mcp` over stdio ([docs/mcp.md](docs/m
 
 <p align="center"><a href="https://www.nvidia.com/en-us/startups/"><img src="design/badges/nvidia-inception-badge.svg" alt="Blanktick is a member of the NVIDIA Inception program" width="150"></a><br>
 <sub>&copy; 2026 NVIDIA, the NVIDIA logo, and NVIDIA Inception are trademarks and/or registered trademarks of NVIDIA Corporation in the U.S. and other countries.</sub></p>
+
+## Protect a chatbot or agent you run
+
+**Blanktick for bots** ([integrations/ai-guard/python](integrations/ai-guard/python), package `blanktick_guard`, Python, no dependencies, offline)
+runs inside your bot: it checks each message and any outside text before the model reads it,
+refuses actions on an account that is not the user's, pins MCP tools so a changed tool is held,
+and stops replies that leak keys, PINs, other people's details or the system prompt.
+Every bot using it shows up in the Blanktick app (checks DSK-AI-007..009, 013).
+
+Honest numbers: on the held-out test split of the public deepset/prompt-injections set,
+the message check caught **18/60 (30%)** attacks with **0/56** ordinary messages blocked.
+No filter catches everything; the action, tool and reply checks act on what the model *does*.
+Running in a hotel WhatsApp assistant (pilot).
 
 ## Why: good AI against bad AI
 

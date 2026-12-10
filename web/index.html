@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Blanktick secures AI — free, offline AI security for Windows</title>
-<meta name="description" content="Blanktick secures the AI on your Windows PC. It finds AI agents that can be hijacked, AI model servers open to your network, AI keys left in plain text and AI tools that changed behind your back, then fixes them with one click you can undo. Free, offline, open source, no account.">
+<title>Blanktick protects your AI — free, offline AI protection for Windows and your bots</title>
+<meta name="description" content="Blanktick protects your AI. Inside your chatbots and agents, it stops prompt injection and blocks actions on other people's accounts. On your Windows PC, it finds AI agents that can be hijacked, model servers open to your network and AI keys in plain text, then fixes them with one click you can undo. Free, offline, open source.">
 <!-- Link previews (X, LinkedIn, Facebook, Slack, WhatsApp...). Read by the
      platform's crawler, not loaded by the visitor's browser. -->
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://blanktick.org/">
-<meta property="og:title" content="Blanktick secures AI">
-<meta property="og:description" content="Blanktick secures AI: the agents, models, keys and AI tools on your Windows PC, and the PC they run on. One-click fixes you can undo. Free, offline, no account.">
+<meta property="og:title" content="Blanktick protects your AI">
+<meta property="og:description" content="Blanktick protects your AI: your chatbots and agents from prompt injection, and the agents, models and AI keys on your Windows PC. Free, offline, open source, no account.">
 <meta property="og:image" content="https://blanktick.org/og.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
@@ -21,8 +21,12 @@
   The short version. The long, technical page that used to live here is at
   /details.html and in the repository at docs/how-it-works.md.
 
-  Copy rules for this page (it is written the way antivirus sites are written,
-  but every claim must be true of the shipped app):
+  Line: "Blanktick protects your AI." Everything on this page is framed as AI
+  protection; PC checks are "the machine your AI runs on".
+  Copy rules (every claim must be true of what ships):
+  - "Blanktick for bots" BLOCKS, inside the bot (tested). The desktop app
+    finds, explains and fixes with your OK. Never "stops all attacks".
+  - The hotel bot is a pilot and stays unnamed.
   - Live protection is a PREVIEW, runs while the app is open, and stops a
     process only if the user turns that on. Say so.
   - Files are scanned by Microsoft Defender's engine, not Blanktick's own.
@@ -64,6 +68,7 @@
       <ul>
         <li><a href="#why">Why Blanktick</a></li>
         <li><a href="#protects">What it does</a></li>
+        <li><a href="#bots">For bots</a></li>
         <li><a href="#faq">FAQ</a></li>
         <li><a href="team.html">Team</a></li>
         <li><a class="nav-cta" href="#download">Download free</a></li>
@@ -79,22 +84,24 @@
 <section class="h-hero" aria-labelledby="hero-h">
   <div class="wrap h-hero-grid">
     <div>
-      <p class="micro"><span class="dot" aria-hidden="true"></span>Free &middot; For Windows &middot; <a href="#protects">New in 0.3: four new AI checks</a></p>
-      <h1 id="hero-h">Blanktick <em class="h1-tag">secures AI.</em></h1>
+      <p class="micro"><span class="dot" aria-hidden="true"></span>Free &middot; For Windows &middot; <a href="#bots">New: protection for your chatbots and agents</a></p>
+      <h1 id="hero-h">Blanktick <em class="h1-tag">protects your AI.</em></h1>
       <p class="lede">
-        Your PC runs AI now: assistants that read your files, agents that run
-        commands, local models, AI keys. Each one is a new way in, and antivirus
-        doesn&rsquo;t look at any of them. Blanktick does. It finds AI agents that
-        can be hijacked, model servers open to your network, AI keys left in plain
-        text and AI tools that changed behind your back. Then it fixes them: press
-        Fix, see exactly what will change, confirm, and undo it later if you want.
+        Your AI is the new way in: the chatbot that answers your customers, the
+        agent that runs commands, the local model, the AI keys. Antivirus
+        doesn&rsquo;t look at any of them. Blanktick does, in two places.
+        <strong>Inside your bots</strong>, it stops prompt injection and blocks
+        actions on someone else&rsquo;s account before they happen.
+        <strong>On your PC</strong>, it finds AI agents that can be hijacked, model
+        servers open to your network and AI keys left in plain text, then fixes
+        them with one click you can undo.
       </p>
       <p class="actions">
         <a class="cta cta-big" href="#download"><svg class="cta-tick" aria-hidden="true" focusable="false"><use href="#tick"/></svg><span class="on-wide">Download free</span><span class="on-phone">Get it for your PC</span></a>
-        <a class="cta-quiet" href="#why">How does AI get attacked? <span aria-hidden="true">&darr;</span></a>
+        <a class="cta-quiet" href="#bots">Protect a chatbot or agent <span aria-hidden="true">&darr;</span></a>
       </p>
       <ul class="chips" aria-label="At a glance">
-        <li>Free forever</li><li>No account</li><li>No ads</li><li>Nothing uploaded</li><li>Works with Windows Security</li>
+        <li>Free forever</li><li>Runs offline</li><li>Nothing uploaded</li><li>Open source</li><li>AI checks mapped to OWASP 2026</li>
       </ul>
     </div>
 
@@ -107,9 +114,9 @@
       </div>
       <ul class="status-list">
         <li>AI hijacked to run commands</li>
-        <li>Ransomware</li>
-        <li>Password theft</li>
-        <li>Hacker remote control</li>
+        <li>AI keys and models exposed</li>
+        <li>AI tools changed behind your back</li>
+        <li>Ransomware and remote control</li>
       </ul>
       <div class="status-split">
         <div><span class="big k">70</span><span class="lbl"><span class="key key-r" aria-hidden="true"></span>Checked</span></div>
@@ -156,15 +163,24 @@
 <section id="protects" class="sec h-sec" aria-labelledby="protects-h">
   <div class="wrap">
     <p class="sec-no"><span aria-hidden="true">02</span> What it does</p>
-    <h2 id="protects-h">Secures your AI, and the PC it runs on</h2>
+    <h2 id="protects-h">Protects your AI, and the PC it runs on</h2>
     <ul class="threats" aria-label="What it looks for">
-      <li>Hijacked AI assistants</li><li>Leaked AI keys</li><li>Hidden instructions for AI</li>
-      <li>Ransomware</li><li>Harmful Office macros</li><li>Password theft</li>
-      <li>Hacker remote control</li><li>Web shells (hidden back doors)</li><li>Dangerous links</li>
-      <li>Leaked passwords</li>
+      <li>Prompt injection</li><li>Hijacked AI assistants</li><li>Leaked AI keys</li>
+      <li>Exposed model servers</li><li>Poisoned AI tools</li><li>Unsafe model files</li>
+      <li>Bots acting on the wrong account</li><li>Leaked system prompts</li>
+      <li>Ransomware</li><li>Hacker remote control</li>
     </ul>
 
     <ul class="features">
+      <li class="feature">
+        <svg class="f-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v10H9l-5 4z"/><path d="M9 11l2 2 4-4"/></svg>
+        <h3>Protects your chatbots and agents <span class="tag">New</span></h3>
+        <p>Blanktick for bots runs inside your own chatbot or agent. It checks each
+          message before the AI sees it, refuses actions on an account that
+          isn&rsquo;t the user&rsquo;s, and stops replies that leak keys, PINs or
+          the system prompt. The Blanktick app then shows what it stopped.
+          <a href="#bots">How it works &darr;</a></p>
+      </li>
       <li class="feature">
         <svg class="f-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h3M17 12h3M12 4v3M12 17v3"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
         <h3>Your AI, against bad AI</h3>
@@ -195,10 +211,11 @@
       </li>
       <li class="feature">
         <svg class="f-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="13" rx="1"/><path d="M8 21h8M12 17v4M7 9h6M7 12h10"/></svg>
-        <h3>Full PC check-up</h3>
-        <p>83 checks on the Windows settings attackers change once they&rsquo;re
-          in: programs that start by themselves, remote access, the security
-          certificates your PC trusts, the firewall and more.</p>
+        <h3>The PC your AI runs on</h3>
+        <p>Your AI is only as safe as the machine under it. 83 checks on the
+          Windows settings attackers change once they&rsquo;re in: programs that
+          start by themselves, remote access, the security certificates your PC
+          trusts, the firewall and more.</p>
       </li>
       <li class="feature">
         <svg class="f-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>
@@ -229,6 +246,51 @@
       </video>
       <figcaption id="claude-cap">Optional: how Claude connects to Blanktick. One setting, and nothing on your PC changes without you (this video shows 0.1.3, before fixes). Also on <a href="https://youtu.be/hBMK3wb0dis">YouTube</a>.</figcaption>
     </figure>
+  </div>
+</section>
+
+<!-- ============================================================ bots
+  Blanktick for bots = integrations/ai-guard/python (package blanktick_guard).
+  Numbers come from its README "Measured on a public dataset (0.4.1)". -->
+<section id="bots" class="sec sec-sunk h-sec" aria-labelledby="bots-h">
+  <div class="wrap">
+    <p class="sec-no"><span class="tag">New</span> For your bots</p>
+    <h2 id="bots-h">Protect the chatbot or agent you run</h2>
+    <p class="lede-2">A bot on WhatsApp or your website talks to strangers. Some of them will try
+      to talk it into giving away a free order, another customer&rsquo;s details or its own
+      instructions. Blanktick for bots sits inside your bot and checks every step.</p>
+    <ol class="h-steps">
+      <li><span class="h-step-n" aria-hidden="true">1</span><h3>Before the AI reads it</h3><p>Each message,
+        and any web page, email or tool output the bot reads, is checked for prompt injection:
+        overrides, fake admin messages, hidden or encoded instructions, attacks split across
+        several messages.</p></li>
+      <li><span class="h-step-n" aria-hidden="true">2</span><h3>Before the bot acts</h3><p>Actions on an
+        account, room or order that isn&rsquo;t the user&rsquo;s are refused, whatever the AI
+        decided. MCP tools are pinned, so a tool that changes behind your back is held.</p></li>
+      <li><span class="h-step-n" aria-hidden="true">3</span><h3>Before the reply is sent</h3><p>Replies
+        that leak API keys, card numbers, PINs, other people&rsquo;s details or the system
+        prompt are stopped, including spaced-out and encoded leaks.</p></li>
+    </ol>
+    <div class="h-pair">
+      <div class="h-card">
+        <h3>Honest numbers</h3>
+        <p>On a public prompt-injection test set it had never seen, the message check
+          caught 18 of 60 attacks (30%) and blocked 0 of 56 ordinary messages. No filter
+          catches everything, which is why steps 2 and 3 act on what the AI <em>does</em>,
+          however the attack was worded.</p>
+      </div>
+      <div class="h-card">
+        <h3>See it in Blanktick</h3>
+        <p>Every bot using it shows up in the Blanktick app: attacks stopped, a bot left
+          in watch-only mode (one-click fix), a bot that was never tested, and a security log
+          that shows if anyone edited it.</p>
+      </div>
+      <div class="h-card">
+        <h3>Offline and free</h3>
+        <p>Python, no dependencies, nothing sent to a security vendor. Running today in a
+          hotel&rsquo;s WhatsApp assistant (pilot). <a href="https://github.com/opemaid/blanktick/tree/release-0.1.3/integrations/ai-guard/python" rel="noopener">Code and setup on GitHub</a>.</p>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -283,17 +345,17 @@
 <section id="checks" class="sec sec-sunk h-sec" aria-labelledby="checks-h">
   <div class="wrap">
     <p class="sec-no"><span aria-hidden="true">03</span> What it checks</p>
-    <h2 id="checks-h">Everything Blanktick looks at on your PC</h2>
+    <h2 id="checks-h">Every way in to your AI that Blanktick checks</h2>
     <ul class="features checks">
       <li class="feature">
-        <h3>Bad AI</h3>
+        <h3>Your AI</h3>
         <ul class="check-list">
           <li>AI assistants that a web page, email or file could trick into acting as you</li>
-          <li>Which tools an AI assistant is allowed to use on your PC</li>
+          <li>Which tools an AI assistant is allowed to use, and tools that changed since last time</li>
           <li>AI tools that download and run code from the internet</li>
-          <li>AI keys saved in plain text</li>
-          <li>AI model servers open to your whole network</li>
-          <li>Windows Recall keeping a picture record of your screen</li>
+          <li>AI keys saved in plain text, and AI model servers open to your whole network</li>
+          <li>Model files that run code when they&rsquo;re loaded</li>
+          <li>Your bots: left in watch-only mode, untested, or with a broken security log</li>
         </ul>
       </li>
       <li class="feature">
@@ -352,7 +414,8 @@
         </ul>
       </li>
     </ul>
-    <p class="small">100 checks in all, 83 of them on Windows. Anything Blanktick can&rsquo;t check
+    <p class="small">100 checks in all, 83 of them on Windows. The AI checks are mapped to the
+      OWASP Top 10 for LLM and Agentic Applications 2026. Anything Blanktick can&rsquo;t check
       on your PC is listed as <em>not checked</em>, never as a pass.
       <a href="details">See every check &rarr;</a></p>
   </div>
@@ -417,6 +480,16 @@
           can&rsquo;t catch every possible attack.</p>
       </details>
       <details>
+        <summary>Can it protect the chatbot I run for my business?</summary>
+        <p>Yes, if you can add a few lines to its code. Blanktick for bots is a
+          small, free Python library that runs inside the bot, offline. It stops
+          prompt injection before the AI sees the message, refuses actions on
+          someone else&rsquo;s account or room, and catches leaked secrets in
+          replies. No filter catches every attack: on a public test set it caught
+          about a third of new attack messages, so the action and reply checks are
+          there to hold when one gets through. <a href="#bots">Details</a>.</p>
+      </details>
+      <details>
         <summary>I don&rsquo;t use AI. Is Blanktick still useful?</summary>
         <p>Yes. The check-up looks at 83 Windows settings attackers like to
           change, the whole-PC scan checks every file, and the link and password
@@ -441,7 +514,7 @@
       </details>
       <details>
         <summary>Is it an antivirus? Do I still need Windows Security?</summary>
-        <p>Blanktick secures AI: it looks after the AI on your PC and the
+        <p>No, Blanktick protects your AI: your bots, the AI on your PC and the
           settings that AI depends on. Live protection flags attacks by what they do, and the
           check-up finds risky settings. To scan
           files for viruses &mdash; including every file on your PC with
@@ -538,7 +611,7 @@
           <svg class="mark" viewBox="20 50 228 166" aria-hidden="true" focusable="false"><use href="#tick"/></svg>
           <span class="word">blanktick</span>
         </a>
-        <p>Free, offline security for Windows in the age of AI. It tells you what it could not check.</p>
+        <p>Blanktick protects your AI. Free, offline and open source. It tells you what it could not check.</p>
         <a class="foot-badge" href="https://www.nvidia.com/en-us/startups/" rel="noopener noreferrer"><img src="media/nvidia-inception-badge.svg" width="116" height="50" alt="Blanktick is a member of the NVIDIA Inception program"></a>
         <a class="foot-badge" href="https://apps.microsoft.com/detail/9MW3G5H3RF3M?mode=direct" rel="noopener noreferrer"><img src="media/microsoft-store-badge-dark.svg" width="161" height="44" alt="Download Blanktick from the Microsoft Store"></a>
         <p class="foot-member">Member of the Google for Startups Cloud Program and the Microsoft AI Cloud Partner Program.</p>
@@ -548,7 +621,8 @@
         <ul>
           <li><a href="#why">Why Blanktick</a></li>
           <li><a href="#protects">What it does</a></li>
-          <li><a href="#fixing">Fixing (new)</a></li>
+          <li><a href="#bots">Protect your bots</a></li>
+          <li><a href="#fixing">Fixing</a></li>
           <li><a href="#how">Getting started</a></li>
           <li><a href="details.html">Full technical details</a></li>
           <li><a href="ai-checks.html">Six AI checks to run yourself</a></li>

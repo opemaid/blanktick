@@ -1,4 +1,4 @@
-# Blanktick AI Guard (Python)
+# Blanktick for bots (Python, package `blanktick_guard`)
 
 Protects a chatbot or AI agent while it runs: a WhatsApp assistant, a support bot,
 an agent with tools. Install Blanktick on the same PC or server and every bot using
