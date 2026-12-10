@@ -4,6 +4,8 @@ import com.blanktick.core.Snapshots
 import com.blanktick.core.model.AiFacts
 import com.blanktick.core.model.CredentialBearingFile
 import com.blanktick.core.model.DeviceSnapshot
+import com.blanktick.core.model.GuardedBot
+import com.blanktick.core.model.UnsafeModelFile
 import com.blanktick.core.model.ListeningPort
 import com.blanktick.core.model.McpServer
 import com.blanktick.core.model.Severity
@@ -323,5 +325,115 @@ class AiSecurityRulesTest {
             withAi(healthyAi.copy(recallStorePresent = null))
         )
         assertTrue(outcome is RuleOutcome.NotApplicable)
+    }
+
+    // ------------------------------------------------------- Blanktick AI Guard
+
+    private fun bot(
+        name: String = "hotel-bot", mode: String = "block", blocked: Int = 0,
+        flagged: Int = 0, brokenAt: Int = 0
+    ) = GuardedBot(name, mode, "2026-12-08T03:00:00Z", blocked, flagged, brokenAt, "0.1.0", null)
+
+    private fun withBots(vararg b: GuardedBot) = withAi(healthyAi.copy(guardedBots = b.toList()))
+
+    @Test
+    fun `guard checks have nothing to say when no bot uses the guard`() {
+        listOf(AiSecurityRules.AiGuardMonitorOnly, AiSecurityRules.AiGuardLogTampered,
+            AiSecurityRules.AiGuardBlockedAttacks).forEach {
+            assertTrue(it.evaluate(withAi(healthyAi.copy(guardedBots = emptyList()))) is RuleOutcome.DoesNotApply)
+            assertTrue(it.evaluate(withAi(healthyAi.copy(guardedBots = null))) is RuleOutcome.NotApplicable)
+        }
+    }
+
+    @Test
+    fun `a blocking guard with a clean log and a quiet week passes everything`() {
+        val s = withBots(bot())
+        assertTrue(AiSecurityRules.AiGuardMonitorOnly.evaluate(s) is RuleOutcome.Pass)
+        assertTrue(AiSecurityRules.AiGuardLogTampered.evaluate(s) is RuleOutcome.Pass)
+        assertTrue(AiSecurityRules.AiGuardBlockedAttacks.evaluate(s) is RuleOutcome.Pass)
+    }
+
+    @Test
+    fun `a bot left in monitor mode is flagged with what it let through`() {
+        val out = AiSecurityRules.AiGuardMonitorOnly.evaluate(withBots(bot(), bot("support", "monitor", flagged = 4)))
+        val f = (out as RuleOutcome.Fail).findings.single()
+        assertEquals(Severity.MEDIUM, f.severity)
+        assertTrue("support" in f.title && "hotel-bot" !in f.title)
+        assertEquals("4", f.evidence["wouldHaveBlocked7d"])
+    }
+
+    @Test
+    fun `a broken hash chain in the security log is high severity`() {
+        val f = (AiSecurityRules.AiGuardLogTampered.evaluate(withBots(bot(brokenAt = 7))) as RuleOutcome.Fail).findings.single()
+        assertEquals(Severity.HIGH, f.severity)
+        assertEquals("7", f.evidence["brokenAtLine"])
+    }
+
+    @Test
+    fun `blocked attacks are reported for information, not counted against the score`() {
+        val f = (AiSecurityRules.AiGuardBlockedAttacks.evaluate(
+            withBots(bot(blocked = 3), bot("support", blocked = 2))) as RuleOutcome.Fail).findings.single()
+        assertEquals(Severity.INFO, f.severity)
+        assertFalse(f.severity.isActionable)
+        assertTrue("5 attack" in f.title)
+    }
+
+    // ------------------------------------------------------- 0.2: models, tools, inventory, self-test
+
+    @Test
+    fun `a model file that runs commands on load is high severity, one finding per file`() {
+        val s = withAi(healthyAi.copy(modelFilesScanned = 3, unsafeModelFiles = listOf(
+            UnsafeModelFile("C:/Users/a/Downloads/x.pt", listOf("posix.system")),
+            UnsafeModelFile("C:/Users/a/Downloads/y.pkl", listOf("builtins.eval")))))
+        val f = (AiSecurityRules.AiUnsafeModelFile.evaluate(s) as RuleOutcome.Fail).findings
+        assertEquals(2, f.size)
+        assertTrue(f.all { it.severity == Severity.HIGH })
+        assertTrue("posix.system" in f[0].detail)
+    }
+
+    @Test
+    fun `no model files is not-applicable, clean model files pass, unread is unknown`() {
+        assertTrue(AiSecurityRules.AiUnsafeModelFile.evaluate(withAi(healthyAi.copy(
+            unsafeModelFiles = emptyList(), modelFilesScanned = 0))) is RuleOutcome.DoesNotApply)
+        assertTrue(AiSecurityRules.AiUnsafeModelFile.evaluate(withAi(healthyAi.copy(
+            unsafeModelFiles = emptyList(), modelFilesScanned = 4))) is RuleOutcome.Pass)
+        assertTrue(AiSecurityRules.AiUnsafeModelFile.evaluate(withAi(healthyAi.copy(
+            unsafeModelFiles = null))) is RuleOutcome.NotApplicable)
+    }
+
+    @Test
+    fun `a changed MCP server or a poisoned bot tool is reported`() {
+        val changed = AiSecurityRules.AiMcpServerChanged.evaluate(withAi(healthyAi.copy(changedMcpServers = listOf("files"))))
+        val f = (changed as RuleOutcome.Fail).findings.single()
+        assertEquals(Severity.MEDIUM, f.severity)
+        assertEquals("files", f.evidence["servers"])
+        val poisoned = AiSecurityRules.AiMcpServerChanged.evaluate(withAi(healthyAi.copy(
+            changedMcpServers = emptyList(), guardedBots = listOf(bot().copy(toolsPoisoned = 1)))))
+        assertEquals(Severity.HIGH, (poisoned as RuleOutcome.Fail).findings.single().severity)
+        assertTrue(AiSecurityRules.AiMcpServerChanged.evaluate(withAi(healthyAi.copy(changedMcpServers = emptyList())))
+            !is RuleOutcome.Fail)
+    }
+
+    @Test
+    fun `installed AI apps are listed for information only`() {
+        val f = (AiSecurityRules.AiAppsInventory.evaluate(withAi(healthyAi.copy(aiApps = listOf("Ollama", "ChatGPT"))))
+            as RuleOutcome.Fail).findings.single()
+        assertEquals(Severity.INFO, f.severity)
+        assertEquals("2", f.evidence["count"])
+        assertTrue(AiSecurityRules.AiAppsInventory.evaluate(withAi(healthyAi.copy(aiApps = emptyList()))) is RuleOutcome.DoesNotApply)
+    }
+
+    @Test
+    fun `an untested guard is low, a weak one is medium, a tested strong one passes`() {
+        val never = AiSecurityRules.AiGuardNotTested.evaluate(withBots(bot()))
+        assertEquals(Severity.LOW, (never as RuleOutcome.Fail).findings.single().severity)
+        val weak = AiSecurityRules.AiGuardNotTested.evaluate(withBots(bot().copy(selfTestCatchRate = 0.7, selfTestFalseAlarmRate = 0.0)))
+        val wf = (weak as RuleOutcome.Fail).findings.single()
+        assertEquals(Severity.MEDIUM, wf.severity)
+        assertTrue("70%" in wf.detail)
+        assertTrue(AiSecurityRules.AiGuardNotTested.evaluate(withBots(bot().copy(selfTestCatchRate = 0.98,
+            selfTestFalseAlarmRate = 0.0))) is RuleOutcome.Pass)
+        val noisy = AiSecurityRules.AiGuardNotTested.evaluate(withBots(bot().copy(selfTestCatchRate = 1.0, selfTestFalseAlarmRate = 0.3)))
+        assertTrue(noisy is RuleOutcome.Fail)
     }
 }

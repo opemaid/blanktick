@@ -258,7 +258,9 @@ object Snapshots {
                 mcpServers = emptyList(),
                 configsWithCredentials = emptyList(),
                 recallStorePresent = false,
-                recallDisabled = null
+                recallDisabled = null,
+                // The guard folder was read and no bot on this machine uses AI Guard.
+                guardedBots = emptyList()
             ),
             // Two of the listening sockets are permitted inbound by a firewall
             // rule, which is the real shape of a developer machine.
@@ -320,6 +322,7 @@ object Snapshots {
                 // is a permanent blind spot rather than an empty list.
                 exclusionPaths = null,
                 unwantedAppBlocking = true,
+                asrBlockingRules = com.blanktick.core.rules.BaselineRules.STANDARD_ASR.keys,
                 controlledFolderAccess = true
             )
         ),

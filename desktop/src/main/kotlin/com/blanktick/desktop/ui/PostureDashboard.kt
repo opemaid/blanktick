@@ -135,7 +135,8 @@ fun PostureDashboard(
                     ScoreGauge(r.score, r.grade.label, state.previousScore, gradeColor(r.score))
                     Text(
                         "A score is 100 − ${100 - r.score} deductions, so it only means something " +
-                            "next to coverage: ${r.checksSkipped} checks could not run.",
+                            "next to coverage: $unobs checks could not run" +
+                            (if (wrong > 0) " and $wrong don't apply here." else "."),
                         style = MaterialTheme.typography.bodyMedium, color = c.inkMuted,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
@@ -163,6 +164,7 @@ fun PostureDashboard(
             if (findings.isEmpty()) {
                 Notice("Nothing to fix among the ${r.checksRun} checks that ran. That is not the same as safe.")
             } else {
+                FixAllSafe(findings.map { it.finding })
                 findings.forEach { sf ->
                     FindingCard(sf) { onOpenPolicy(PolicyFilter(ruleId = sf.finding.ruleId)) }
                 }

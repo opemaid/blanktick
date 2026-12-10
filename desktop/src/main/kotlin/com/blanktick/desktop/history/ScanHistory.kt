@@ -125,7 +125,7 @@ object ScanHistory {
                 appendLine(
                     "${asOf(s.scannedAt, now)}  score ${s.score}/100 ${s.grade}  " +
                         "${s.findings.count { it.severity != "INFO" }} finding(s), " +
-                        "${s.checksRun} run / ${s.checksSkipped} not checkable"
+                        "${s.checksRun} run / ${s.checksSkipped} skipped (not checkable or not applying)"
                 )
             }
         }

@@ -1597,6 +1597,25 @@ internal object WindowsProbe {
             Emit 'av.cfa' ${'$'}mpp.EnableControlledFolderAccess
           }
         }
+        # Attack surface reduction rules. Get-MpPreference returns nothing for
+        # them to a non-admin, which looks exactly like "none configured", so
+        # the registry is read instead: the local key is world-readable
+        # (measured on Windows 11), and the policy key wins when present.
+        # 'asr.read' is emitted only when a key was actually opened, so an
+        # unreadable machine reports "not checkable", never "off".
+        try {
+          ${'$'}asrRead = ${'$'}false
+          foreach (${'$'}k in @('HKLM:\SOFTWARE\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules',
+                             'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\ASR\Rules')) {
+            if (-not (Test-Path -LiteralPath ${'$'}k)) { continue }
+            ${'$'}item = Get-Item -LiteralPath ${'$'}k -ErrorAction Stop
+            ${'$'}asrRead = ${'$'}true
+            foreach (${'$'}n in ${'$'}item.GetValueNames()) {
+              Emit 'asr.rule' (San ("{0}={1}" -f ${'$'}n, ${'$'}item.GetValue(${'$'}n)))
+            }
+          }
+          if (${'$'}asrRead) { Emit 'asr.read' 'True' }
+        } catch { }
         # IsActive is the signal, and it had to be measured to find that out.
         # ActionSuccess reads True even for detections whose status says the
         # action failed, so a rule built on it could never fire. Get-MpThreat
@@ -1678,7 +1697,13 @@ internal object WindowsProbe {
             if (-not ${'$'}parsed -or -not ${'$'}parsed.mcpServers) { continue }
             foreach (${'$'}sv in ${'$'}parsed.mcpServers.PSObject.Properties) {
               ${'$'}launcher = "${'$'}(${'$'}sv.Value.command)"
-              Emit 'ai.mcpServer' ("{0}`t{1}`t{2}" -f (San ${'$'}sv.Name), (San ${'$'}launcher), (San ${'$'}cfg))
+              # A fingerprint of the whole entry (program, arguments, settings), so Blanktick
+              # can tell when a tool approved under this name quietly became something else.
+              # The entry itself never leaves this script: it can hold keys.
+              ${'$'}entryJson = (${'$'}sv.Value | ConvertTo-Json -Compress -Depth 10)
+              ${'$'}fp = (-join ([System.Security.Cryptography.SHA256]::Create().ComputeHash(
+                [System.Text.Encoding]::UTF8.GetBytes("${'$'}cfg|${'$'}(${'$'}sv.Name)|${'$'}entryJson")) | ForEach-Object { ${'$'}_.ToString('x2') })).Substring(0, 24)
+              Emit 'ai.mcpServer' ("{0}`t{1}`t{2}`t{3}" -f (San ${'$'}sv.Name), (San ${'$'}launcher), (San ${'$'}cfg), ${'$'}fp)
             }
           }
         } catch { ${'$'}aiOk = ${'$'}false }
@@ -1706,6 +1731,89 @@ internal object WindowsProbe {
         ${'$'}recallOffMachine = Reg 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' 'DisableAIDataAnalysis'
         if (${'$'}null -ne ${'$'}recallOffMachine) { Emit 'ai.recallDisabled' (${'$'}recallOffMachine -eq 1) }
         elseif (${'$'}null -ne ${'$'}recallOffUser) { Emit 'ai.recallDisabled' (${'$'}recallOffUser -eq 1) }
+
+        # Blanktick AI Guard. Chatbots and agents that import the guard library leave
+        # a heartbeat per bot and one shared security log in this folder. Reading
+        # them is a local file read like every other check here: the guard runs
+        # inside each bot and the two never talk over a network.
+        #
+        # Per bot: its mode, when it last ran, how many attacks it blocked in the
+        # last 7 days, and whether the log's hash chain is intact -- each line
+        # carries a hash of the line before it, so an edited or trimmed log shows.
+        ${'$'}guardDir = Join-Path ${'$'}env:APPDATA 'Blanktick\ai-guard'
+        try {
+          ${'$'}botFiles = @(Get-ChildItem -LiteralPath (Join-Path ${'$'}guardDir 'bots') -Filter '*.json' -File -ErrorAction Stop)
+          ${'$'}since = (Get-Date).ToUniversalTime().AddDays(-7).ToString('yyyy-MM-ddTHH:mm:ssZ')
+          ${'$'}blocked = @{}; ${'$'}flagged = @{}; ${'$'}brokenAt = 0
+          ${'$'}log = Join-Path ${'$'}guardDir 'events.jsonl'
+          if (Test-Path -LiteralPath ${'$'}log -PathType Leaf) {
+            ${'$'}sha = [System.Security.Cryptography.SHA256]::Create()
+            ${'$'}prev = ''; ${'$'}n = 0
+            foreach (${'$'}line in [System.IO.File]::ReadLines(${'$'}log)) {
+              ${'$'}n++
+              if (-not ${'$'}line) { continue }
+              ${'$'}ev = ${'$'}null
+              try { ${'$'}ev = ${'$'}line | ConvertFrom-Json } catch { }
+              if (-not ${'$'}ev) { if (${'$'}brokenAt -eq 0) { ${'$'}brokenAt = ${'$'}n }; continue }
+              ${'$'}evPrev = "${'$'}(${'$'}ev.prev)"
+              if (${'$'}brokenAt -eq 0 -and ${'$'}evPrev -ne ${'$'}prev) { ${'$'}brokenAt = ${'$'}n }
+              ${'$'}hash = ${'$'}sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes(${'$'}line))
+              ${'$'}prev = (-join (${'$'}hash | ForEach-Object { ${'$'}_.ToString('x2') })).Substring(0, 16)
+              if ("${'$'}(${'$'}ev.time)" -lt ${'$'}since) { continue }
+              ${'$'}b = "${'$'}(${'$'}ev.bot)"
+              # Tool-definition holds are reported by DSK-AI-011, not counted as attacks on the bot.
+              if (${'$'}ev.kind -eq 'tool-definition') { continue }
+              if (${'$'}ev.outcome -eq 'blocked') { ${'$'}blocked[${'$'}b] = 1 + [int]${'$'}blocked[${'$'}b] }
+              elseif (${'$'}ev.outcome -in @('flagged', 'would-block')) { ${'$'}flagged[${'$'}b] = 1 + [int]${'$'}flagged[${'$'}b] }
+            }
+          }
+          foreach (${'$'}f in ${'$'}botFiles) {
+            ${'$'}beat = ${'$'}null
+            try { ${'$'}beat = Get-Content -LiteralPath ${'$'}f.FullName -Raw -ErrorAction Stop | ConvertFrom-Json } catch { continue }
+            if (-not ${'$'}beat -or -not ${'$'}beat.name) { continue }
+            ${'$'}nm = "${'$'}(${'$'}beat.name)"
+            # The bot's last "test my bot" run, if any (written by the guard's red-team tool).
+            ${'$'}st = ${'$'}null
+            ${'$'}stFile = Join-Path (Join-Path ${'$'}guardDir 'selftest') ("${'$'}nm" + '.json')
+            if (Test-Path -LiteralPath ${'$'}stFile -PathType Leaf) {
+              try { ${'$'}st = Get-Content -LiteralPath ${'$'}stFile -Raw -ErrorAction Stop | ConvertFrom-Json } catch { ${'$'}st = ${'$'}null }
+            }
+            ${'$'}inv = [System.Globalization.CultureInfo]::InvariantCulture
+            ${'$'}catch = if (${'$'}st) { ([double]${'$'}st.catchRate).ToString(${'$'}inv) } else { '' }
+            ${'$'}fa = if (${'$'}st) { ([double]${'$'}st.falseAlarmRate).ToString(${'$'}inv) } else { '' }
+            ${'$'}stTime = if (${'$'}st) { "${'$'}(${'$'}st.time)" } else { '' }
+            Emit 'ai.guardBot' (("{0}`t{1}`t{2}`t{3}`t{4}`t{5}`t{6}`t{7}`t{8}`t{9}`t{10}`t{11}`t{12}`t{13}`t{14}") -f (San ${'$'}nm), (San "${'$'}(${'$'}beat.mode)"),
+              (San "${'$'}(${'$'}beat.lastSeen)"), [int]${'$'}blocked[${'$'}nm], [int]${'$'}flagged[${'$'}nm], ${'$'}brokenAt,
+              (San "${'$'}(${'$'}beat.guardVersion)"), (San "${'$'}(${'$'}beat.program)"), (San "${'$'}(${'$'}beat.classifier)"),
+              ${'$'}catch, ${'$'}fa, (San ${'$'}stTime), [int]${'$'}beat.counts.toolsChanged, [int]${'$'}beat.counts.toolsPoisoned,
+              [bool]${'$'}beat.toolPolicy)
+          }
+          Emit 'ai.guardRead' 'True'
+        } catch {
+          # No guard folder means no bot on this machine uses the guard. That is an
+          # answer (zero protected bots), not an unread state.
+          if (-not (Test-Path -LiteralPath ${'$'}guardDir)) { Emit 'ai.guardRead' 'True' }
+        }
+
+        # AI apps installed on this PC ("shadow AI": AI tools nobody listed). Names only,
+        # from the same uninstall registry and Store package list Windows Settings shows.
+        ${'$'}aiNames = 'ChatGPT|OpenAI|Claude|Anthropic|Copilot|Ollama|LM Studio|GPT4All|Jan\b|Msty|AnythingLLM|Cursor|Windsurf|Perplexity|Gemini|DeepSeek|Pinokio|ComfyUI|Stable Diffusion|koboldcpp|text-generation-webui|LocalAI|\bGrok\b|Mistral|Tabnine|Codeium'
+        try {
+          ${'$'}seenAi = @{}
+          foreach (${'$'}k in @('HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
+                              'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
+                              'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*')) {
+            Get-ItemProperty ${'$'}k -ErrorAction SilentlyContinue | Where-Object { ${'$'}_.DisplayName -match ${'$'}aiNames } | ForEach-Object {
+              ${'$'}n = "${'$'}(${'$'}_.DisplayName)".Trim()
+              if (${'$'}n -and -not ${'$'}seenAi.ContainsKey(${'$'}n)) { ${'$'}seenAi[${'$'}n] = 1; Emit 'ai.app' (San ${'$'}n) }
+            }
+          }
+          Get-AppxPackage -ErrorAction SilentlyContinue | Where-Object { ${'$'}_.Name -match ${'$'}aiNames } | ForEach-Object {
+            ${'$'}n = "${'$'}(${'$'}_.Name)".Trim()
+            if (${'$'}n -and -not ${'$'}seenAi.ContainsKey(${'$'}n)) { ${'$'}seenAi[${'$'}n] = 1; Emit 'ai.app' (San ${'$'}n) }
+          }
+          Emit 'ai.appsRead' 'True'
+        } catch { }
 
         # ---- completion ------------------------------------------------------
         # The last line of the script, and the one that says the rest can be

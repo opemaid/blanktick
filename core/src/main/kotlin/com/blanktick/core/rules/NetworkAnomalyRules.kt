@@ -72,6 +72,24 @@ object NetworkAnomalyRules {
     )
 
     /** Addresses a blocklist uses to make a name go nowhere — blocking, not redirecting. */
+    /**
+     * Names Docker Desktop writes into the hosts file itself and rewrites on every
+     * start. Flagging them told a developer to switch off their own Docker
+     * networking (and Docker put them straight back). Exempt ONLY while they point
+     * at a private or loopback address: the same name aimed at a public server is
+     * not Docker's doing and is still reported.
+     */
+    private val TOOL_MANAGED = setOf("host.docker.internal", "gateway.docker.internal", "kubernetes.docker.internal")
+
+    private fun isPrivate(ip: String): Boolean {
+        val p = ip.split('.').mapNotNull { it.toIntOrNull() }
+        if (p.size != 4) return ip == "::1" || ip.lowercase().startsWith("fd") || ip.lowercase().startsWith("fc")
+        return p[0] == 10 || p[0] == 127 || (p[0] == 172 && p[1] in 16..31) || (p[0] == 192 && p[1] == 168)
+    }
+
+    private fun isToolManaged(e: com.blanktick.core.model.HostsEntry): Boolean =
+        e.name.lowercase() in TOOL_MANAGED && isPrivate(e.ip)
+
     private fun isSink(ip: String): Boolean =
         ip == "0.0.0.0" || ip == "::" || ip == "::1" || ip == "::0" || ip.startsWith("127.")
 
@@ -89,7 +107,7 @@ object NetworkAnomalyRules {
     ) {
         override fun check(s: DeviceSnapshot) = facts(s) { d ->
             val entries = d.hostsEntries ?: return@facts RuleOutcome.NotApplicable
-            val redirects = entries.filter { !isSink(it.ip) && !it.name.equals("localhost", true) }
+            val redirects = entries.filter { !isSink(it.ip) && !it.name.equals("localhost", true) && !isToolManaged(it) }
             if (redirects.isEmpty()) return@facts RuleOutcome.Pass
             val (sensitive, other) = redirects.partition { e ->
                 val n = e.name.lowercase(); SENSITIVE.any { n.contains(it) }

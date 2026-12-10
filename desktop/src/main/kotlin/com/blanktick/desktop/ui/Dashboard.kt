@@ -235,7 +235,8 @@ private fun ScanSummaryLine(state: ScanUiState.Complete) {
     val total = r.checksRun + r.checksSkipped
     Text(
         "$total checks exist. ${r.checksRun} ran on this computer — ${r.checksPassed} passed, " +
-            "${r.actionableFindings.size} need attention. ${r.checksSkipped} could not run.",
+            "${r.actionableFindings.size} need attention. ${state.report.skippedUnobservable.size} could not run" +
+            (state.report.skippedWrongPlatform.size.let { if (it > 0) " and $it don't apply here." else "." }),
         style = MaterialTheme.typography.bodyLarge,
         color = c.inkMuted,
         modifier = Modifier

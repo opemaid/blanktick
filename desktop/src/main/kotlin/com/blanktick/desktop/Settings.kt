@@ -70,7 +70,9 @@ data class Settings(
      * this user could edit this file, but it could equally change the settings
      * the fixes touch without Blanktick's help.
      */
-    val allowAiFixes: Boolean = false
+    val allowAiFixes: Boolean = false,
+    /** A weekly scheduled check-up that notifies about new problems. Off by default. */
+    val weeklyCheckup: Boolean = false
 ) {
     enum class ThemeChoice { SYSTEM, LIGHT, DARK }
 
@@ -91,6 +93,7 @@ data class Settings(
         lastPhotoFolder?.let { appendLine("lastPhotoFolder=$it") }
         appendLine("keepHistory=$keepHistory")
         appendLine("allowAiFixes=$allowAiFixes")
+        appendLine("weeklyCheckup=$weeklyCheckup")
     }
 
     companion object {
@@ -138,7 +141,8 @@ data class Settings(
                 textScale = kv["textScale"]?.toFloatOrNull()?.coerceIn(0.8f, 2.0f) ?: 1.0f,
                 lastPhotoFolder = kv["lastPhotoFolder"]?.takeIf { it.isNotBlank() },
                 keepHistory = kv["keepHistory"]?.toBooleanStrictOrNull() ?: false,
-                allowAiFixes = kv["allowAiFixes"]?.toBooleanStrictOrNull() ?: false
+                allowAiFixes = kv["allowAiFixes"]?.toBooleanStrictOrNull() ?: false,
+                weeklyCheckup = kv["weeklyCheckup"]?.toBooleanStrictOrNull() ?: false
             )
         }.getOrDefault(Settings())
 

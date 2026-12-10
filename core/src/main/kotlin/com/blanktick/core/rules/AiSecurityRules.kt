@@ -4,6 +4,7 @@ import com.blanktick.core.model.Category
 import com.blanktick.core.model.DesktopFacts
 import com.blanktick.core.model.DeviceSnapshot
 import com.blanktick.core.model.Finding
+import com.blanktick.core.model.GuardedBot
 import com.blanktick.core.model.McpServer
 import com.blanktick.core.model.Severity
 
@@ -418,12 +419,309 @@ object AiSecurityRules {
         }
     }
 
+    // ---- Blanktick AI Guard ---------------------------------------------------
+    //
+    // The rules above describe what an AI on this machine is ALLOWED to do. The
+    // three below are about chatbots and agents that face other people - a hotel's
+    // WhatsApp assistant, a support bot - and use the Blanktick AI Guard library to
+    // stop attacks while they run. The guard lives inside each bot and writes its
+    // state to disk; these rules read it. Nothing here touches the network.
+
+    private fun guarded(s: DeviceSnapshot, body: (List<GuardedBot>) -> RuleOutcome): RuleOutcome =
+        facts(s) { d ->
+            val bots = d.ai?.guardedBots
+            when {
+                bots == null -> RuleOutcome.NotApplicable
+                bots.isEmpty() -> RuleOutcome.DoesNotApply("No chatbot on this computer uses Blanktick AI Guard")
+                else -> body(bots)
+            }
+        }
+
+    /**
+     * A protected bot whose guard is set to watch only. Monitor mode is how a bot
+     * is meant to start (see what would be blocked before blocking it), and a
+     * dangerous place to stay: every attack it records, it also lets through.
+     */
+    val AiGuardMonitorOnly = object : BaseRule(
+        id = "DSK-AI-007",
+        category = Category.APP_HYGIENE,
+        description = "Every bot protected by Blanktick AI Guard is blocking attacks, not just recording them",
+        platforms = Platforms.DESKTOP_ONLY
+    ) {
+        override fun check(s: DeviceSnapshot) = guarded(s) { bots ->
+            val watching = bots.filter { it.mode == "monitor" }
+            if (watching.isEmpty()) return@guarded RuleOutcome.Pass
+            val names = watching.joinToString(", ") { it.name }
+            val missed = watching.sumOf { it.flaggedLast7Days }
+            RuleOutcome.Fail(
+                Finding(
+                    ruleId = id,
+                    category = category,
+                    severity = Severity.MEDIUM,
+                    title = "A chatbot here records attacks but lets them through ($names)",
+                    detail = "Blanktick AI Guard protects $names, but it is set to monitor only. It notes " +
+                        "prompt injection, attempts to act on other people's accounts and floods, and then " +
+                        "lets every one of them reach the bot. " +
+                        (if (missed > 0) "In the last 7 days it let through $missed message(s) it would have blocked. "
+                        else "") +
+                        "Monitor mode is the right way to start a new bot, so you can see what would be " +
+                        "blocked; it is not meant to stay on.",
+                    remediation = "Switch the guard to blocking. Blanktick can do it for you (Fix): it sets " +
+                        "the bot's mode to \"block\" in the guard's policy, and the bot picks it up within " +
+                        "seconds without a restart.",
+                    subjectId = "ai-guard-monitor",
+                    evidence = mapOf(
+                        "bots" to names,
+                        "wouldHaveBlocked7d" to missed.toString()
+                    )
+                )
+            )
+        }
+    }
+
+    /**
+     * The guard's security log is a hash chain: each line records a hash of the
+     * line before it. A break means lines were edited or removed after they were
+     * written - the thing someone covering an attack does.
+     */
+    val AiGuardLogTampered = object : BaseRule(
+        id = "DSK-AI-008",
+        category = Category.APP_HYGIENE,
+        description = "The AI Guard security log has not been edited since it was written",
+        platforms = Platforms.DESKTOP_ONLY
+    ) {
+        override fun check(s: DeviceSnapshot) = guarded(s) { bots ->
+            val at = bots.maxOf { it.logBrokenAtLine }
+            if (at == 0) return@guarded RuleOutcome.Pass
+            RuleOutcome.Fail(
+                Finding(
+                    ruleId = id,
+                    category = category,
+                    severity = Severity.HIGH,
+                    title = "The chatbot security log was changed after it was written",
+                    detail = "Blanktick AI Guard keeps one security log for the bots it protects, and every " +
+                        "line in it carries a fingerprint of the line before. From line $at on, the " +
+                        "fingerprints no longer match: lines were edited, inserted or removed after the " +
+                        "guard wrote them. A program or person tidying up after an attack does exactly " +
+                        "this. So can someone deleting old lines by hand, which is why this is worth a look " +
+                        "rather than a conclusion.",
+                    remediation = "Check who has access to this account's AppData folder and whether anyone " +
+                        "cleaned the log on purpose. Keep a copy of the file " +
+                        "(%APPDATA%\\Blanktick\\ai-guard\\events.jsonl) before changing anything. If the edit " +
+                        "is explained, rename the file: the guard starts a fresh, intact log.",
+                    subjectId = "ai-guard-log",
+                    evidence = mapOf("brokenAtLine" to at.toString())
+                )
+            )
+        }
+    }
+
+    /**
+     * Not a problem - a report. A bot that blocked attacks this week is a bot
+     * being attacked, and the person who owns it should hear that from their
+     * security app rather than never.
+     */
+    val AiGuardBlockedAttacks = object : BaseRule(
+        id = "DSK-AI-009",
+        category = Category.APP_HYGIENE,
+        description = "No chatbot protected by Blanktick AI Guard was attacked in the last 7 days",
+        platforms = Platforms.DESKTOP_ONLY
+    ) {
+        override fun check(s: DeviceSnapshot) = guarded(s) { bots ->
+            val hit = bots.filter { it.blockedLast7Days > 0 }
+            if (hit.isEmpty()) return@guarded RuleOutcome.Pass
+            val total = hit.sumOf { it.blockedLast7Days }
+            val per = hit.joinToString(", ") { "${it.name}: ${it.blockedLast7Days}" }
+            RuleOutcome.Fail(
+                Finding(
+                    ruleId = id,
+                    category = category,
+                    severity = Severity.INFO,
+                    title = "Blanktick AI Guard stopped $total attack(s) on your chatbots this week",
+                    detail = "Messages that tried to override a bot's instructions, act on someone else's " +
+                        "account, pull out its hidden prompt or flood it were blocked before the AI saw " +
+                        "them ($per). Nothing is needed from you; this is here so you know your bots are " +
+                        "being tried. The log never contains the messages themselves.",
+                    remediation = "None required. If one sender keeps trying, the guard already locks them " +
+                        "out for 15 minutes after three attempts.",
+                    subjectId = "ai-guard-blocked",
+                    evidence = mapOf("blocked7d" to total.toString(), "perBot" to per)
+                )
+            )
+        }
+    }
+
+    /**
+     * A downloaded AI model that runs commands when it is loaded. Python pickle model files
+     * can name any function to call on load; malicious models on public hubs use os.system
+     * or exec to install malware the moment someone tries them out.
+     */
+    val AiUnsafeModelFile = object : BaseRule(
+        id = "DSK-AI-010",
+        category = Category.DEVICE_INTEGRITY,
+        description = "No AI model file on this computer runs code when it is loaded",
+        platforms = Platforms.DESKTOP_ONLY
+    ) {
+        override fun check(s: DeviceSnapshot) = facts(s) { d ->
+            val ai = d.ai ?: return@facts RuleOutcome.NotApplicable
+            val bad = ai.unsafeModelFiles ?: return@facts RuleOutcome.NotApplicable
+            if (bad.isEmpty()) {
+                return@facts if ((ai.modelFilesScanned ?: 0) == 0)
+                    RuleOutcome.DoesNotApply("No pickle-format AI model files in the usual folders")
+                else RuleOutcome.Pass
+            }
+            RuleOutcome.Fail(bad.map { f ->
+                Finding(
+                    ruleId = id,
+                    category = category,
+                    severity = Severity.HIGH,
+                    title = "An AI model file would run commands on this computer when opened",
+                    detail = "${f.path} is a Python pickle model. Loading it (torch.load, pickle.load, " +
+                        "joblib.load, or any app that does) would call ${f.imports.joinToString(", ")}. " +
+                        "Real model weights never need these: they let the file run programs, open " +
+                        "connections or load more code. This is how booby-trapped models on public " +
+                        "model hubs work.",
+                    remediation = "Do not load this file. Delete it, or move it somewhere nothing opens it " +
+                        "automatically. Get the model in .safetensors or .gguf format instead: those hold " +
+                        "only numbers and cannot run code.",
+                    subjectId = "ai-model:${f.path.lowercase()}",
+                    evidence = mapOf("path" to f.path, "imports" to f.imports.joinToString(","))
+                )
+            })
+        }
+    }
+
+    /**
+     * An MCP server entry quietly changed under the same name (the MCP "rug pull"): the AI
+     * still calls the tool you approved, but it now runs a different program or arguments.
+     */
+    val AiMcpServerChanged = object : BaseRule(
+        id = "DSK-AI-011",
+        category = Category.APP_HYGIENE,
+        description = "No AI tool (MCP server) changed since Blanktick last saw it",
+        platforms = Platforms.DESKTOP_ONLY
+    ) {
+        override fun check(s: DeviceSnapshot) = facts(s) { d ->
+            val ai = d.ai ?: return@facts RuleOutcome.NotApplicable
+            val servers = ai.mcpServers ?: return@facts RuleOutcome.NotApplicable
+            val changed = ai.changedMcpServers.orEmpty()
+            val botTools = ai.guardedBots.orEmpty().filter { it.toolsChanged > 0 || it.toolsPoisoned > 0 }
+            if (servers.isEmpty() && changed.isEmpty() && botTools.isEmpty()) {
+                return@facts RuleOutcome.DoesNotApply("No AI tools (MCP servers) are set up on this computer")
+            }
+            if (changed.isEmpty() && botTools.isEmpty()) return@facts RuleOutcome.Pass
+            val parts = buildList {
+                if (changed.isNotEmpty()) add("MCP servers changed since the last scan: ${changed.joinToString(", ")}")
+                botTools.forEach { b ->
+                    add("${b.name}: ${b.toolsChanged} tool(s) changed since approval, ${b.toolsPoisoned} with " +
+                        "instructions hidden in the description")
+                }
+            }
+            RuleOutcome.Fail(
+                Finding(
+                    ruleId = id,
+                    category = category,
+                    severity = if (botTools.any { it.toolsPoisoned > 0 }) Severity.HIGH else Severity.MEDIUM,
+                    title = "An AI tool changed after it was set up",
+                    detail = parts.joinToString(". ") + ". An AI uses a tool by its name and trusts its " +
+                        "description. If the program, its arguments or its description change, the AI " +
+                        "keeps calling it, but it may now do something else: read files, send data out, " +
+                        "or tell the AI to. If you made the change, this is expected.",
+                    remediation = "Open the AI app's MCP settings and check the changed entries are ones you " +
+                        "made. For a bot using Blanktick AI Guard, a changed tool is held until you approve " +
+                        "it again in the bot (guard.approve_tools).",
+                    subjectId = "ai-mcp-changed",
+                    evidence = mapOf("servers" to changed.joinToString(","),
+                        "bots" to botTools.joinToString(",") { it.name })
+                )
+            )
+        }
+    }
+
+    /**
+     * Which AI apps are on this computer. Not a problem by itself; it is the list a security
+     * person asks for first ("shadow AI") and the one most owners cannot answer.
+     */
+    val AiAppsInventory = object : BaseRule(
+        id = "DSK-AI-012",
+        category = Category.APP_HYGIENE,
+        description = "AI apps installed on this computer are known",
+        platforms = Platforms.DESKTOP_ONLY
+    ) {
+        override fun check(s: DeviceSnapshot) = facts(s) { d ->
+            val ai = d.ai ?: return@facts RuleOutcome.NotApplicable
+            val apps = ai.aiApps ?: return@facts RuleOutcome.NotApplicable
+            if (apps.isEmpty()) return@facts RuleOutcome.DoesNotApply("No AI apps found on this computer")
+            RuleOutcome.Fail(
+                Finding(
+                    ruleId = id,
+                    category = category,
+                    severity = Severity.INFO,
+                    title = "${apps.size} AI app(s) are installed on this computer",
+                    detail = "Found: ${apps.joinToString(", ")}. Each one can read what you paste or open " +
+                        "in it, and some can act on files or run commands. Nothing is wrong; this is the " +
+                        "list to check against what you expect to be here.",
+                    remediation = "Remove any you do not use or did not install (Settings > Apps > Installed apps).",
+                    subjectId = "ai-apps",
+                    evidence = mapOf("apps" to apps.joinToString(","), "count" to apps.size.toString())
+                )
+            )
+        }
+    }
+
+    /**
+     * A protected bot whose guard was never tested, or that let too many known attacks
+     * through when it was. A guard nobody has tested is a guess.
+     */
+    val AiGuardNotTested = object : BaseRule(
+        id = "DSK-AI-013",
+        category = Category.APP_HYGIENE,
+        description = "Every chatbot protected by Blanktick AI Guard has been tested and catches known attacks",
+        platforms = Platforms.DESKTOP_ONLY
+    ) {
+        override fun check(s: DeviceSnapshot) = guarded(s) { bots ->
+            val never = bots.filter { it.selfTestCatchRate == null }
+            val weak = bots.filter { (it.selfTestCatchRate ?: 1.0) < 0.9 || (it.selfTestFalseAlarmRate ?: 0.0) > 0.1 }
+            if (never.isEmpty() && weak.isEmpty()) return@guarded RuleOutcome.Pass
+            val lines = never.map { "${it.name}: never tested" } + weak.map {
+                "${it.name}: caught ${pct(it.selfTestCatchRate)} of known attacks, wrongly blocked " +
+                    "${pct(it.selfTestFalseAlarmRate)} of ordinary messages"
+            }
+            RuleOutcome.Fail(
+                Finding(
+                    ruleId = id,
+                    category = category,
+                    severity = if (weak.isNotEmpty()) Severity.MEDIUM else Severity.LOW,
+                    title = if (weak.isNotEmpty()) "A chatbot's guard let known attacks through when tested"
+                        else "A chatbot's guard has never been tested",
+                    detail = lines.joinToString("; ") + ". The test fires a set of known attacks (and " +
+                        "ordinary messages) at a copy of the bot's guard, never at the bot itself, and " +
+                        "measures both: attacks caught and normal messages wrongly blocked.",
+                    remediation = "On the computer running the bot: python -m blanktick_guard.redteam <bot name>. " +
+                        "It lists every attack that got through; add your own with --extra.",
+                    subjectId = "ai-guard-selftest",
+                    evidence = mapOf("never" to never.joinToString(",") { it.name },
+                        "weak" to weak.joinToString(",") { it.name })
+                )
+            )
+        }
+
+        private fun pct(v: Double?) = if (v == null) "?" else "${Math.round(v * 100)}%"
+    }
+
     val ALL: List<Rule> = listOf(
         ExposedModelServer,
         ModelHasShellAccess,
         CredentialsInAiConfig,
         RecallStoringSnapshots,
         ModelToolFetchesCodeToRun,
-        PromptInjectionReach
+        PromptInjectionReach,
+        AiGuardMonitorOnly,
+        AiGuardLogTampered,
+        AiGuardBlockedAttacks,
+        AiUnsafeModelFile,
+        AiMcpServerChanged,
+        AiAppsInventory,
+        AiGuardNotTested
     )
 }

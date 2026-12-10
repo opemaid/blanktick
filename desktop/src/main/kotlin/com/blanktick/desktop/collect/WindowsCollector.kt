@@ -12,6 +12,7 @@ import com.blanktick.core.model.HardeningFacts
 import com.blanktick.core.model.InstalledProgram
 import com.blanktick.core.model.CredentialBearingFile
 import com.blanktick.core.model.ListeningPort
+import com.blanktick.core.model.GuardedBot
 import com.blanktick.core.model.McpServer
 import com.blanktick.core.model.ProcessImage
 import com.blanktick.core.model.RemoteAccessService
@@ -467,6 +468,8 @@ internal class WindowsCollector internal constructor(
      * read, and the finding says "starts automatically", never "this is
      * everything that does".
      */
+    private val selfExe: String? = com.blanktick.desktop.WeeklyCheckup.installedExe()
+
     private fun autoRunEntries(): List<AutoRunEntry>? {
         // At least one source has to have worked. Rows from the sources that
         // did are kept even when another failed; which ones failed is reported
@@ -494,6 +497,12 @@ internal class WindowsCollector internal constructor(
                     // verify the package signature from here, so the honest
                     // answer is that this route cannot tell -- null, not false.
                     parts.getOrNull(2)?.contains(WINDOWS_APPS, ignoreCase = true) == true -> null
+                    // Blanktick's own weekly check-up task launches this very
+                    // program. The MSI build is not code-signed, so without this
+                    // the app would report its own task as an unsigned start-up
+                    // entry. Only an exact match on the running Blanktick.exe;
+                    // "cannot tell" (null), never a vouched-for "signed".
+                    selfExe != null && parts.getOrNull(8)?.equals(selfExe, ignoreCase = true) == true -> null
                     else -> when (parts.getOrNull(3)) {
                         "Valid" -> true
                         "NotSigned", "HashMismatch" -> false
@@ -569,7 +578,40 @@ internal class WindowsCollector internal constructor(
             },
             recallDisabled = bool("ai.recallDisabled"),
             recallStorePresent = bool("ai.recallStorePresent"),
-            recallArtifactCount = int("ai.recallArtifacts")
+            recallArtifactCount = int("ai.recallArtifacts"),
+            guardedBots = if (one("ai.guardRead") == null) null else all("ai.guardBot").orEmpty().mapNotNull { row ->
+                val f = row.split('\t')
+                val name = f.getOrNull(0)?.trim()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                GuardedBot(
+                    name = DisplaySafe.label(name),
+                    mode = f.getOrNull(1)?.trim()?.lowercase()?.takeIf { it == "block" || it == "monitor" } ?: "block",
+                    lastSeen = f.getOrNull(2)?.trim()?.takeIf { it.isNotBlank() },
+                    blockedLast7Days = f.getOrNull(3)?.trim()?.toIntOrNull() ?: 0,
+                    flaggedLast7Days = f.getOrNull(4)?.trim()?.toIntOrNull() ?: 0,
+                    logBrokenAtLine = f.getOrNull(5)?.trim()?.toIntOrNull() ?: 0,
+                    guardVersion = f.getOrNull(6)?.trim()?.takeIf { it.isNotBlank() },
+                    program = f.getOrNull(7)?.trim()?.takeIf { it.isNotBlank() }?.let { DisplaySafe.label(it) },
+                    detector = f.getOrNull(8)?.trim()?.takeIf { it.isNotBlank() }?.let { DisplaySafe.label(it) },
+                    selfTestCatchRate = f.getOrNull(9)?.trim()?.toDoubleOrNull(),
+                    selfTestFalseAlarmRate = f.getOrNull(10)?.trim()?.toDoubleOrNull(),
+                    selfTestTime = f.getOrNull(11)?.trim()?.takeIf { it.isNotBlank() },
+                    toolsChanged = f.getOrNull(12)?.trim()?.toIntOrNull() ?: 0,
+                    toolsPoisoned = f.getOrNull(13)?.trim()?.toIntOrNull() ?: 0,
+                    toolPolicy = f.getOrNull(14)?.trim().equals("True", ignoreCase = true)
+                )
+            },
+            unsafeModelFiles = modelScan?.unsafe,
+            modelFilesScanned = modelScan?.scanned,
+            aiApps = if (one("ai.appsRead") == null) null
+                else all("ai.app").orEmpty().map { DisplaySafe.label(it.trim()) }.filter { it.isNotBlank() }.distinct().sorted(),
+            changedMcpServers = mcpChanges(
+                all("ai.mcpServer").orEmpty().mapNotNull { row ->
+                    val f = row.split('\t')
+                    val name = f.getOrNull(0)?.trim()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val fp = f.getOrNull(3)?.trim()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    "${f.getOrNull(2)?.trim().orEmpty()}|$name" to fp
+                }.toMap()
+            )?.map { DisplaySafe.label(it.substringAfterLast('|')) }
         )
     }
 
@@ -680,6 +722,13 @@ internal class WindowsCollector internal constructor(
             // 2 = audit mode, which logs but blocks nothing: not "on".
             unwantedAppBlocking = int("av.pua")?.let { it == 1 },
             controlledFolderAccess = int("av.cfa")?.let { it == 1 || it == 3 },
+            // Policy is listed after local by the probe, so for a rule set in both
+            // the policy value (which Windows enforces) is the one kept.
+            asrBlockingRules = if (one("asr.read") == null) null
+            else all("asr.rule").orEmpty()
+                .mapNotNull { r -> r.split('=', limit = 2).takeIf { it.size == 2 } }
+                .associate { (id, action) -> id.trim().lowercase() to action.trim() }
+                .filterValues { it == "1" || it == "6" }.keys,
             // Almost always null on Windows: the exclusion list needs
             // administrator rights, and Blanktick does not ask for them. Reported as
             // a blind spot rather than as "no exclusions are configured".
@@ -947,6 +996,18 @@ internal class WindowsCollector internal constructor(
     }
 
     /** Compared once per scan and remembered — see [NetworkBaseline]. Wi-Fi only. */
+    /**
+     * Model files are read from disk here (Kotlin, not the PowerShell probe): reading pickle
+     * opcodes needs a parser, not a cmdlet. Skipped for a supplied probe (tests), which must
+     * not read this computer's Downloads folder.
+     */
+    private val modelScan: ModelFileScan.Result? by lazy {
+        if (probeOverride != null) null else runCatching { ModelFileScan.scan() }.getOrNull()
+    }
+
+    private fun mcpChanges(current: Map<String, String>): List<String> =
+        if (probeOverride != null) emptyList() else McpBaseline.compareAndRemember(current)
+
     private val routerVerdict: NetworkBaseline.Verdict? by lazy {
         if (onWifi() != true) null else NetworkBaseline.compareAndRemember(one("wifi.ssid"), routerMac)
     }

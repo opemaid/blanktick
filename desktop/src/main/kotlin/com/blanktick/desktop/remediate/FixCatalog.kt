@@ -58,58 +58,59 @@ object FixCatalog {
                 "copy, so it no longer starts by itself. The program is not deleted or uninstalled.",
             sideEffects = "If it was something you rely on, it will no longer start until you undo this.",
             needsAdmin = ::autorunNeedsAdmin,
-            applies = ::autorunFixable
+            applies = ::autorunFixable,
+            verify = mapOf("present" to "False")
         )
     }
 
     val all: List<Fix> = listOf(
         // ---- network sharing & broadcast -----------------------------------
         Fix(
-            id = "smb1-off", ruleId = "DSK-NET-003", subjects = setOf("smb1"),
+            id = "smb1-off", verify = mapOf("SMB1" to "0"), ruleId = "DSK-NET-003", subjects = setOf("smb1"),
             title = "Turn off SMBv1",
             whatChanges = "Switches off the SMBv1 file-sharing server (registry SMB1=0 and the SMB server configuration).",
             sideEffects = "Very old devices (pre-2010 NAS boxes, Windows XP) will no longer reach shares on this PC."
         ),
         Fix(
-            id = "llmnr-netbios-off", ruleId = "DSK-NET-003", subjects = setOf("llmnr", "netbios"),
+            id = "llmnr-netbios-off", verify = mapOf("EnableMulticast" to "0"), ruleId = "DSK-NET-003", subjects = setOf("llmnr", "netbios"),
             title = "Stop broadcasting name lookups (LLMNR and NetBIOS)",
             whatChanges = "Sets the Multicast Name Resolution policy off and disables NetBIOS over TCP/IP on " +
                 "each network adapter that has it on.",
             sideEffects = "Rarely noticed at home. Some old office networks find printers by NetBIOS name."
         ),
         Fix(
-            id = "smb-insecure-guest-off", ruleId = "DSK-SMB-001", subjects = setOf("insecureGuest"),
+            id = "smb-insecure-guest-off", verify = mapOf("EnableInsecureGuestLogons" to "False"), ruleId = "DSK-SMB-001", subjects = setOf("insecureGuest"),
             title = "Refuse shares that ask for no password",
             whatChanges = "Sets the SMB client's EnableInsecureGuestLogons to off.",
             sideEffects = "A NAS set up for anonymous guest access will stop opening until it is given a user and password."
         ),
         Fix(
-            id = "smb-signing-on", ruleId = "DSK-SMB-001", subjects = setOf("signing"),
+            id = "smb-signing-on", verify = mapOf("clientRequire" to "True", "serverRequire" to "True"), ruleId = "DSK-SMB-001", subjects = setOf("signing"),
             title = "Require signed file-sharing traffic",
             whatChanges = "Sets RequireSecuritySignature on for both the SMB client and the SMB server.",
             sideEffects = "Some older NAS devices do not support signing and will stop connecting."
         ),
         Fix(
-            id = "printers-unshare", ruleId = "DSK-SPOOL-001",
+            id = "printers-unshare", verify = mapOf("sharedCount" to "0"), ruleId = "DSK-SPOOL-001",
             title = "Stop sharing printers to the network",
             whatChanges = "Turns off sharing on every printer that is currently shared. The printers keep working on this PC.",
             sideEffects = "Other computers that printed through this one will need their own connection to the printer."
         ),
         Fix(
-            id = "remote-service-off", ruleId = "DSK-RMT-002",
+            id = "remote-service-off", verify = mapOf("startType" to "Disabled"), ruleId = "DSK-RMT-002",
             subjects = setOf("Windows Remote Management", "Remote Registry"),
             title = "Stop and disable this remote-administration service",
             whatChanges = "Stops the service and sets it to Disabled so it does not come back after a restart.",
             sideEffects = "IT tools that manage this PC remotely through it will stop working."
         ),
         Fix(
-            id = "rdp-off", ruleId = "DSK-RMT-001", subjects = setOf("Remote Desktop"),
+            id = "rdp-off", verify = mapOf("fDenyTSConnections" to "1"), ruleId = "DSK-RMT-001", subjects = setOf("Remote Desktop"),
             title = "Turn off Remote Desktop",
             whatChanges = "Sets Remote Desktop to deny incoming connections (fDenyTSConnections=1).",
             sideEffects = "Nobody, including you, can connect to this PC with Remote Desktop until it is turned back on."
         ),
         Fix(
-            id = "sshd-off", ruleId = "DSK-RMT-001", subjects = setOf("OpenSSH Server"),
+            id = "sshd-off", verify = mapOf("startType" to "Disabled"), ruleId = "DSK-RMT-001", subjects = setOf("OpenSSH Server"),
             title = "Stop and disable the OpenSSH server",
             whatChanges = "Stops the sshd service and sets it to Disabled.",
             sideEffects = "SSH connections into this PC will be refused."
@@ -136,7 +137,7 @@ object FixCatalog {
             applies = { t -> t.evidence["entries"].orEmpty().isNotBlank() }
         ),
         Fix(
-            id = "pac-remove", ruleId = "DSK-NET-013",
+            id = "pac-remove", verify = mapOf("AutoConfigURL" to "<absent>"), ruleId = "DSK-NET-013",
             title = "Remove the proxy script",
             whatChanges = "Clears the automatic proxy configuration script address, for your account and for the machine.",
             sideEffects = "A workplace that routes traffic through that script will see this PC lose access to some sites."
@@ -144,24 +145,24 @@ object FixCatalog {
 
         // ---- sign-in and credentials ----------------------------------------
         Fix(
-            id = "uac-secure-desktop", ruleId = "DSK-UAC-001", subjects = setOf("secureDesktop"),
+            id = "uac-secure-desktop", verify = mapOf("PromptOnSecureDesktop" to "1"), ruleId = "DSK-UAC-001", subjects = setOf("secureDesktop"),
             title = "Show the administrator prompt on the secure desktop",
             whatChanges = "Sets PromptOnSecureDesktop=1, so other programs cannot click the prompt for you."
         ),
         Fix(
-            id = "wdigest-off", ruleId = "DSK-CRED-001", subjects = setOf("wdigest"),
+            id = "wdigest-off", verify = mapOf("UseLogonCredential" to "0"), ruleId = "DSK-CRED-001", subjects = setOf("wdigest"),
             title = "Stop keeping your password in readable form",
             whatChanges = "Sets WDigest UseLogonCredential=0. Takes effect the next time you sign in."
         ),
         Fix(
-            id = "lsa-protection-on", ruleId = "DSK-CRED-001", subjects = setOf("lsa"),
+            id = "lsa-protection-on", verify = mapOf("RunAsPPL" to "1"), ruleId = "DSK-CRED-001", subjects = setOf("lsa"),
             title = "Turn on LSA protection",
             whatChanges = "Sets RunAsPPL=1 so stored sign-in details are protected from other programs.",
             sideEffects = "A few old smart-card or password-sync tools load into this process and will be blocked.",
             needsRestart = true
         ),
         Fix(
-            id = "autologon-password-remove", ruleId = "DSK-CRED-002",
+            id = "autologon-password-remove", verify = mapOf("DefaultPasswordPresent" to "False"), ruleId = "DSK-CRED-002",
             title = "Delete the stored sign-in password",
             whatChanges = "Removes the plain-text DefaultPassword and turns automatic sign-in off.",
             sideEffects = "This PC will ask for a password at start-up instead of signing in by itself.",
@@ -170,17 +171,17 @@ object FixCatalog {
                 "To sign in automatically again, set it up again in Windows."
         ),
         Fix(
-            id = "builtin-admin-off", ruleId = "DSK-ADM-002",
+            id = "builtin-admin-off", verify = mapOf("enabled" to "False"), ruleId = "DSK-ADM-002",
             title = "Switch off the built-in Administrator account",
             whatChanges = "Disables the account with the well-known SID ending -500. Refuses if you are signed in as it."
         ),
         Fix(
-            id = "guest-off", ruleId = "DSK-ACC-002",
+            id = "guest-off", verify = mapOf("enabled" to "False"), ruleId = "DSK-ACC-002",
             title = "Switch off the Guest account",
             whatChanges = "Disables the built-in Guest account (SID ending -501)."
         ),
         Fix(
-            id = "rdp-saved-creds-remove", ruleId = "DSK-CRED-003",
+            id = "rdp-saved-creds-remove", verify = mapOf("count" to "0"), ruleId = "DSK-CRED-003",
             title = "Delete saved Remote Desktop passwords",
             whatChanges = "Deletes every saved TERMSRV/ credential from Windows Credential Manager for your account.",
             sideEffects = "You will type the password next time you connect to those computers.",
@@ -191,25 +192,25 @@ object FixCatalog {
 
         // ---- antivirus ------------------------------------------------------
         Fix(
-            id = "defender-realtime-on", ruleId = "DSK-AV-001",
+            id = "defender-realtime-on", verify = mapOf("RealTimeProtectionEnabled" to "True"), ruleId = "DSK-AV-001",
             title = "Turn real-time protection back on",
             whatChanges = "Sets Microsoft Defender's DisableRealtimeMonitoring to off. If Tamper Protection or " +
                 "another antivirus prevents it, the result says so.",
             applies = { t -> t.evidence["product"]?.contains("Defender", ignoreCase = true) != false }
         ),
         Fix(
-            id = "defender-feature-on", ruleId = "DSK-AV-003",
+            id = "defender-feature-on", verify = mapOf("value" to "False"), ruleId = "DSK-AV-003",
             subjects = setOf("behaviour monitoring", "download and attachment scanning", "network inspection"),
             title = "Turn this antivirus protection back on",
             whatChanges = "Re-enables the switched-off Microsoft Defender feature with Set-MpPreference."
         ),
         Fix(
-            id = "defender-pua-on", ruleId = "DSK-AV-006",
+            id = "defender-pua-on", verify = mapOf("PUAProtection" to "1"), ruleId = "DSK-AV-006",
             title = "Block adware and bundled junk",
             whatChanges = "Sets Microsoft Defender's PUAProtection to 1 (block)."
         ),
         Fix(
-            id = "defender-cfa-on", ruleId = "DSK-CFA-001",
+            id = "defender-cfa-on", verify = mapOf("EnableControlledFolderAccess" to "1"), ruleId = "DSK-CFA-001",
             title = "Turn on ransomware protection for your folders",
             whatChanges = "Turns on Controlled Folder Access in Microsoft Defender.",
             sideEffects = "Some apps (games saving to Documents, older editors) get blocked until you allow them " +
@@ -233,7 +234,15 @@ object FixCatalog {
             timeoutSeconds = 600
         ),
         Fix(
-            id = "exploit-mitigations-on", ruleId = "DSK-EXP-001",
+            id = "asr-standard-on", ruleId = "DSK-ASR-001",
+            title = "Switch on Microsoft's standard attack blockers",
+            whatChanges = "Turns on three Microsoft Defender attack surface reduction rules in Block mode: password " +
+                "theft from LSASS, vulnerable signed drivers, and WMI-subscription persistence.",
+            sideEffects = "Microsoft recommends these for every PC; rarely, an old tool is blocked and Windows Security says so.",
+            verify = mapOf("blocking" to "3")
+        ),
+        Fix(
+            id = "exploit-mitigations-on", verify = mapOf("off" to ""), ruleId = "DSK-EXP-001",
             title = "Turn exploit protection back on",
             whatChanges = "Sets each system-wide exploit mitigation that is explicitly off back to its default (on).",
             needsRestart = true
@@ -244,7 +253,7 @@ object FixCatalog {
             whatChanges = "Sets SmartScreen for apps and files to warn, and clears a policy that switched it off."
         ),
         Fix(
-            id = "driver-blocklist-on", ruleId = "DSK-DRV-001",
+            id = "driver-blocklist-on", verify = mapOf("VulnerableDriverBlocklistEnable" to "1"), ruleId = "DSK-DRV-001",
             title = "Turn on Microsoft's vulnerable driver blocklist",
             whatChanges = "Sets VulnerableDriverBlocklistEnable=1 so known-exploitable drivers are refused at load.",
             sideEffects = "The flagged driver will not load after a restart; the hardware or tool using it may need an update.",
@@ -253,7 +262,7 @@ object FixCatalog {
 
         // ---- system behaviour -----------------------------------------------
         Fix(
-            id = "ps-logging-on", ruleId = "DSK-PS-002",
+            id = "ps-logging-on", verify = mapOf("EnableScriptBlockLogging" to "1"), ruleId = "DSK-PS-002",
             title = "Record PowerShell commands",
             whatChanges = "Turns on PowerShell script block logging (the Windows event log keeps what ran)."
         ),
@@ -286,7 +295,7 @@ object FixCatalog {
             needsAdmin = { false }, reversible = false, notReversibleWhy = "it only starts a check."
         ),
         Fix(
-            id = "lock-on-wake", ruleId = "DSK-LOCK-001",
+            id = "lock-on-wake", verify = mapOf("ac" to "1", "dc" to "1"), ruleId = "DSK-LOCK-001",
             title = "Ask for a password when the PC wakes",
             whatChanges = "Sets the 'require sign-in on wakeup' power setting on, plugged in and on battery.",
             needsAdmin = { false }
@@ -307,6 +316,36 @@ object FixCatalog {
         ),
         autorunDisable("autorun-disable", "DSK-AUTO-001"),
         autorunDisable("autorun-disable-unsigned", "DSK-MAL-002"),
+        *listOf("DSK-AUTO-001" to "", "DSK-MAL-002" to "-unsigned").flatMap { (rule, sfx) -> listOf(
+            Fix(
+                id = "autorun-task-disable$sfx", ruleId = rule, script = "autorun-task-disable",
+                title = "Switch off this scheduled task",
+                whatChanges = "Disables the scheduled task so it no longer runs. It is not deleted; Undo switches it back on.",
+                sideEffects = "Whatever the task did (updates, sync, a helper) stops until you undo this.",
+                applies = { t -> location(t).startsWith("Scheduled task ") && !location(t).startsWith("Scheduled task \\Microsoft\\") },
+                verify = mapOf("state" to "Disabled")
+            ),
+            Fix(
+                id = "autorun-service-disable$sfx", ruleId = rule, script = "autorun-service-disable",
+                title = "Stop and switch off this service",
+                whatChanges = "Stops the service and sets it to Disabled. It is not uninstalled; Undo restores how it started.",
+                sideEffects = "The program the service belongs to may stop working properly until you undo this.",
+                applies = { t -> location(t) == "Service" && SAFE_SERVICE_NAME.matches(t.subject) },
+                verify = mapOf("startType" to "Disabled")
+            ),
+            Fix(
+                id = "autorun-wmi-remove$sfx", ruleId = rule, script = "autorun-wmi-remove",
+                title = "Remove this WMI event subscription",
+                whatChanges = "Saves the subscription's full definition to ProgramData\\Blanktick\\backups, then removes its " +
+                    "filter, consumer and binding so it can no longer start anything.",
+                sideEffects = "Some management and monitoring tools use these on purpose; theirs would stop working.",
+                reversible = false,
+                notReversibleWhy = "Windows cannot re-create a subscription from Blanktick's log; the saved definition lets " +
+                    "you or IT put it back by hand.",
+                applies = { t -> location(t) == "WMI subscription" && t.subject.isNotBlank() && t.subject != "SCM Event Log Filter" },
+                verify = mapOf("present" to "False")
+            )
+        ) }.toTypedArray(),
         Fix(
             id = "masquerade-stop-scan", ruleId = "DSK-MAL-001",
             title = "Stop this program and scan it",
@@ -317,7 +356,7 @@ object FixCatalog {
             timeoutSeconds = 600
         ),
         Fix(
-            id = "root-cert-remove", ruleId = "DSK-CA-001",
+            id = "root-cert-remove", verify = mapOf("present" to "False"), ruleId = "DSK-CA-001",
             title = "Remove this certificate authority",
             whatChanges = "Exports the certificate to a backup file, then removes it from the machine's trusted root store.",
             sideEffects = "If your workplace or a security product installed it, their inspection of your traffic " +
@@ -325,11 +364,19 @@ object FixCatalog {
             applies = { t -> t.evidence["thumbprint"].orEmpty().matches(Regex("[0-9A-Fa-f]{40}")) }
         ),
         Fix(
-            id = "ollama-localhost", ruleId = "DSK-AI-001",
+            id = "ollama-localhost", verify = mapOf("OLLAMA_HOST" to "127.0.0.1"), ruleId = "DSK-AI-001",
             title = "Make Ollama listen on this computer only",
             whatChanges = "Sets your account's OLLAMA_HOST environment variable to 127.0.0.1. Restart Ollama for it to apply.",
             needsAdmin = { false },
             applies = { t -> t.evidence["process"].orEmpty().contains("ollama", ignoreCase = true) }
+        ),
+        Fix(
+            id = "ai-guard-block", ruleId = "DSK-AI-007",
+            title = "Make AI Guard block attacks on these chatbots",
+            whatChanges = "Sets the bots' mode to \"block\" in Blanktick AI Guard's policy " +
+                "(%APPDATA%\\Blanktick\\ai-guard\\policy.json). Running bots pick it up within seconds.",
+            needsAdmin = { false },
+            applies = { t -> t.evidence["bots"].orEmpty().isNotBlank() }
         ),
 
         // ---- guided: Blanktick opens the page, the person acts ---------------

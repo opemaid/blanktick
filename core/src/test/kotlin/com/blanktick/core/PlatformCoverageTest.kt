@@ -22,10 +22,10 @@ class PlatformCoverageTest {
 
     @Test
     fun `rule counts match what we publish`() {
-        assertEquals(92, DefaultRules.COUNT, "total rule count changed — update README and web/")
+        assertEquals(100, DefaultRules.COUNT, "total rule count changed — update README and web/")
         assertEquals(29, DefaultRules.countFor(Platform.ANDROID))
         assertEquals(15, DefaultRules.countFor(Platform.IOS), "rules iOS is even allowed to attempt")
-        assertEquals(75, DefaultRules.countFor(Platform.DESKTOP))
+        assertEquals(83, DefaultRules.countFor(Platform.DESKTOP))
     }
 
     /**
@@ -53,21 +53,22 @@ class PlatformCoverageTest {
         val desktop = scanner.scan(Snapshots.healthyDesktop()).result
 
         assertEquals(29, android.checksRun)
-        assertEquals(63, android.checksSkipped, "the 63 rules that do not run on Android")
-        assertEquals(92, android.checksRun + android.checksSkipped)
+        assertEquals(71, android.checksSkipped, "the 71 rules that do not run on Android")
+        assertEquals(100, android.checksRun + android.checksSkipped)
 
         // Three of the fifteen iOS-eligible rules still skip, because iOS
         // cannot supply their inputs even though the rule is not gated by
         // platform: the patch-level table, the DNS list and the Wi-Fi gateway
         // history are all null there.
         assertEquals(12, ios.checksRun)
-        assertEquals(80, ios.checksSkipped)
-        assertEquals(92, ios.checksRun + ios.checksSkipped)
+        assertEquals(88, ios.checksSkipped)
+        assertEquals(100, ios.checksRun + ios.checksSkipped)
 
-        // 75 eligible, minus SIP which does not exist off macOS.
-        assertEquals(74, desktop.checksRun)
-        assertEquals(18, desktop.checksSkipped)
-        assertEquals(92, desktop.checksRun + desktop.checksSkipped)
+        // 83 eligible, minus SIP which does not exist off macOS, and the seven AI Guard / AI-tool checks,
+        // which have nothing to report on a machine where no bot uses the guard.
+        assertEquals(75, desktop.checksRun)
+        assertEquals(25, desktop.checksSkipped)
+        assertEquals(100, desktop.checksRun + desktop.checksSkipped)
     }
 
     @Test
@@ -117,7 +118,11 @@ class PlatformCoverageTest {
                 // Lock-screen notification previews are a phone concept.
                 "DATA-LOCK-001",
                 // SIP is macOS-only; this fixture is Windows.
-                "DSK-SIP-001"
+                "DSK-SIP-001",
+                // No chatbot on this fixture uses Blanktick AI Guard: verified "doesn't
+                // apply" (the guard folder was read and is empty), not "can't see".
+                "DSK-AI-007", "DSK-AI-008", "DSK-AI-009",
+                "DSK-AI-010", "DSK-AI-011", "DSK-AI-012", "DSK-AI-013"
             ),
             skipped,
             "the 'what Blanktick can't see on this computer' screen must list exactly these"

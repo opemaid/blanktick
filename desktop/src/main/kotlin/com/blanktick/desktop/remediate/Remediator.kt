@@ -48,7 +48,19 @@ object Remediator {
         actor: Actor,
         settings: Settings = Settings.load(),
         journal: File = FixJournal.file(),
-        runner: (String, Boolean, Long) -> FixRunner.Run = FixRunner::run
+        runner: (String, Boolean, Long) -> FixRunner.Run = FixRunner::run,
+        approver: (Fix, Target, Boolean) -> AiApproval.Answer = { f, tt, u -> AiApproval.ask(f, tt, u) }
+    ): FixResult =
+        FixLock.hold(journal) { applyLocked(fix, t, actor, settings, journal, runner, approver) }
+
+    private fun applyLocked(
+        fix: Fix,
+        t: Target,
+        actor: Actor,
+        settings: Settings,
+        journal: File,
+        runner: (String, Boolean, Long) -> FixRunner.Run,
+        approver: (Fix, Target, Boolean) -> AiApproval.Answer
     ): FixResult {
         if (actor == Actor.AI && fix.mode == FixMode.AUTOMATIC && !settings.allowAiFixes) {
             return FixResult(FixStatus.REFUSED, AI_DISABLED_MESSAGE, fix.id, t)
@@ -65,8 +77,9 @@ object Remediator {
         }
 
         val elevated = fix.mode == FixMode.AUTOMATIC && fix.needsAdmin(t)
+        if (actor == Actor.AI && elevated) approvalRefusal(approver(fix, t, false), fix, t)?.let { return it }
         val run = runner(script, elevated, fix.timeoutSeconds)
-        val result = interpret(fix, t, run, success = if (fix.mode == FixMode.GUIDED) FixStatus.OPENED else FixStatus.APPLIED)
+        val result = verify(fix, interpret(fix, t, run, success = if (fix.mode == FixMode.GUIDED) FixStatus.OPENED else FixStatus.APPLIED))
 
         // Guided fixes changed nothing, so there is nothing to undo or to record
         // beyond the fact that a page was opened; they are still journalled so
@@ -76,13 +89,91 @@ object Remediator {
         return result.copy(journalId = entry.id)
     }
 
+    /** Automatic, undoable, no stated side effect, no restart: safe to apply as a group. */
+    fun isSafeForBatch(fix: Fix): Boolean =
+        fix.mode == FixMode.AUTOMATIC && fix.reversible && fix.sideEffects == null && !fix.needsRestart
+
+    /**
+     * Applies several fixes the person chose together, with one UAC prompt for all
+     * the admin ones instead of one each.
+     *
+     * Each fix is still its own composed script (own `$Target`, own `$Before`, own
+     * try/catch) run in its own scope, its output fenced by a marker line, and its
+     * own journal entry and undo. Per-user fixes run unelevated in a second batch:
+     * an elevated PowerShell can belong to a different admin account, whose HKCU
+     * is not the person's. Only the person in the app uses this; an assistant
+     * applies fixes one at a time.
+     */
+    @Synchronized
+    fun applyBatch(
+        items: List<Pair<Fix, Target>>,
+        settings: Settings = Settings.load(),
+        journal: File = FixJournal.file(),
+        runner: (String, Boolean, Long) -> FixRunner.Run = FixRunner::run
+    ): List<FixResult> = FixLock.hold(journal) {
+        if (!isWindows) return@hold items.map { (f, t) -> FixResult(FixStatus.REFUSED, "Fixes are only available on Windows.", f.id, t) }
+        val results = mutableListOf<FixResult>()
+        val runnable = mutableListOf<Triple<Fix, Target, String>>()
+        for ((f, t) in items) {
+            when {
+                !isSafeForBatch(f) -> results += FixResult(FixStatus.REFUSED, "${f.title} is not one to apply in a batch; use its own Fix button.", f.id, t)
+                !f.matches(t) -> results += FixResult(FixStatus.REFUSED, "Fix ${f.id} does not apply to ${t.key}.", f.id, t)
+                else -> try {
+                    runnable += Triple(f, t, FixScripts.applyScript(f, t))
+                } catch (e: IllegalArgumentException) {
+                    results += FixResult(FixStatus.REFUSED, "Refused: ${e.message}", f.id, t)
+                }
+            }
+        }
+        for (elevated in listOf(false, true)) {
+            val group = runnable.filter { (f, t, _) -> f.needsAdmin(t) == elevated }
+            if (group.isEmpty()) continue
+            val script = buildString {
+                group.forEachIndexed { i, (_, _, body) ->
+                    append("Write-Output '@@fix=").append(i).append("'\r\n")
+                    append("& {\r\n").append(body).append("}\r\n")
+                }
+            }
+            val run = runner(script, elevated, group.sumOf { it.first.timeoutSeconds })
+            val chunks = splitBatch(run.lines, group.size)
+            group.forEachIndexed { i, (f, t, _) ->
+                val r = verify(f, interpret(f, t, run.copy(lines = chunks[i]), success = FixStatus.APPLIED))
+                results += if (r.status == FixStatus.CANCELLED || r.status == FixStatus.REFUSED) r
+                else r.copy(journalId = FixJournal.append(f.id, t, Actor.USER, r.status, r.message, r.before, r.after, at = journal).id)
+            }
+        }
+        results
+    }
+
+    internal fun splitBatch(lines: List<String>, n: Int): List<List<String>> {
+        val out = List(n) { mutableListOf<String>() }
+        var cur = -1
+        for (raw in lines) {
+            val l = raw.trim().removePrefix("\uFEFF")
+            if (l.startsWith("@@fix=")) { cur = l.removePrefix("@@fix=").toIntOrNull()?.takeIf { it in 0 until n } ?: -1; continue }
+            if (cur >= 0) out[cur] += l
+        }
+        return out
+    }
+
     @Synchronized
     fun undo(
         entryId: String,
         actor: Actor,
         settings: Settings = Settings.load(),
         journal: File = FixJournal.file(),
-        runner: (String, Boolean, Long) -> FixRunner.Run = FixRunner::run
+        runner: (String, Boolean, Long) -> FixRunner.Run = FixRunner::run,
+        approver: (Fix, Target, Boolean) -> AiApproval.Answer = { f, tt, u -> AiApproval.ask(f, tt, u) }
+    ): FixResult =
+        FixLock.hold(journal) { undoLocked(entryId, actor, settings, journal, runner, approver) }
+
+    private fun undoLocked(
+        entryId: String,
+        actor: Actor,
+        settings: Settings,
+        journal: File,
+        runner: (String, Boolean, Long) -> FixRunner.Run,
+        approver: (Fix, Target, Boolean) -> AiApproval.Answer
     ): FixResult {
         val entry = FixJournal.find(entryId, journal)
             ?: return FixResult(FixStatus.REFUSED, "No fix with id $entryId in the log.", "", null)
@@ -103,6 +194,9 @@ object Remediator {
         } catch (e: IllegalArgumentException) {
             return FixResult(FixStatus.REFUSED, "Refused: ${e.message}", fix.id, entry.target)
         }
+        if (actor == Actor.AI && fix.needsAdmin(entry.target)) {
+            approvalRefusal(approver(fix, entry.target, true), fix, entry.target)?.let { return it }
+        }
         val run = runner(script, fix.needsAdmin(entry.target), fix.timeoutSeconds)
         val result = interpret(fix, entry.target, run, success = FixStatus.UNDONE)
         if (result.status == FixStatus.CANCELLED) return result
@@ -111,6 +205,39 @@ object Remediator {
             result.before, result.after, undoes = if (result.status == FixStatus.UNDONE) entry.id else null, at = journal
         )
         return result.copy(journalId = logged.id)
+    }
+
+    /**
+     * Compares the script's read-back with what the fix promised. A mismatch keeps
+     * the status APPLIED (the script did run, and its before-values are needed for
+     * undo) but says plainly that Windows did not take the change.
+     */
+    internal fun verify(fix: Fix, r: FixResult): FixResult {
+        if (r.status != FixStatus.APPLIED || fix.verify.isEmpty()) return r
+        val wrong = fix.verify.filter { (k, v) -> !r.after[k].equals(v, ignoreCase = true) }
+        return if (wrong.isEmpty()) {
+            r.copy(verified = true, message = "Confirmed: " + r.message.removePrefix("Done: "))
+        } else {
+            r.copy(
+                verified = false,
+                message = "Ran, but Windows did not take the change: " +
+                    wrong.entries.joinToString("; ") { (k, v) -> "$k reads ${r.after[k] ?: "nothing"}, expected $v" } +
+                    ". A policy, Tamper Protection or another security product may be in control. " +
+                    "Nothing else was changed; Undo restores what was there."
+            )
+        }
+    }
+
+    /** null when approved; otherwise the result to return without running anything. */
+    private fun approvalRefusal(a: AiApproval.Answer, fix: Fix, t: Target): FixResult? = when (a) {
+        AiApproval.Answer.APPROVED -> null
+        AiApproval.Answer.DECLINED -> FixResult(FixStatus.CANCELLED,
+            "The person at this computer declined it in Blanktick's approval window. Nothing was changed.", fix.id, t)
+        AiApproval.Answer.TIMED_OUT -> FixResult(FixStatus.CANCELLED,
+            "Nobody answered Blanktick's approval window within two minutes, so nothing was changed. " +
+                "Ask the user to be at the screen, then try again.", fix.id, t)
+        AiApproval.Answer.NO_DISPLAY -> FixResult(FixStatus.REFUSED,
+            "This fix needs administrator rights and there is no screen to ask the user on. Nothing was changed.", fix.id, t)
     }
 
     private fun interpret(fix: Fix, t: Target, run: FixRunner.Run, success: FixStatus): FixResult {

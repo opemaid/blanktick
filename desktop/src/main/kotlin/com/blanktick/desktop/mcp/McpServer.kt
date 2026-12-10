@@ -493,6 +493,11 @@ class McpServer(
             appendLine("${r.status}: ${r.message}")
             if (r.before.isNotEmpty()) appendLine("before: " + r.before.entries.joinToString(", ") { "${it.key}=${it.value}" })
             if (r.after.isNotEmpty()) appendLine("after:  " + r.after.entries.joinToString(", ") { "${it.key}=${it.value}" })
+            when (r.verified) {
+                true -> appendLine("read-back: CONFIRMED, the setting now has the intended value")
+                false -> appendLine("read-back: NOT TAKEN, tell the user; a policy or Tamper Protection may be in control")
+                null -> {}
+            }
             r.journalId?.let { appendLine("log id: $it") }
             if (r.changedSomething) appendLine("Now run blanktick_scan with refresh=true and report whether the finding is gone.")
         }
@@ -549,9 +554,9 @@ class McpServer(
             appendLine("BLANKTICK SCAN")
             appendLine("=".repeat(60))
             appendLine("checks run:    ${result.checksRun}")
-            appendLine("not checkable: ${result.checksSkipped} " +
-                "(${r.skippedWrongPlatform.size} not written for this kind of device, " +
-                "${r.skippedUnobservable.size} this machine would not answer)")
+            appendLine("not checkable: ${r.skippedUnobservable.size} (this machine would not answer)")
+            appendLine("don't apply:   ${r.skippedWrongPlatform.size} (written for another kind of device, or " +
+                "verified to have nothing to judge here; not a gap in coverage)")
             appendLine("score:         ${result.score}/100 (${result.grade})")
             appendLine()
             appendLine("A score is deductions subtracted from 100, so it is only meaningful")
@@ -571,7 +576,23 @@ class McpServer(
                         appendLine("[${f.severity}] ${f.ruleId}  ${f.title}   (-${s.deduction})")
                         appendLine("  what:  ${f.detail}")
                         appendLine("  fix:   ${f.remediation}")
+                        com.blanktick.core.rules.OwaspAi.label(f.ruleId)?.let { appendLine("  owasp: $it") }
                     }
+            }
+
+            // Informational findings cost nothing and need nothing, but the app shows them
+            // ("worth knowing"), so an assistant reading this should see them too - e.g.
+            // "AI Guard stopped 3 attacks on your chatbots this week".
+            val info = result.findings.filterNot { it.finding.severity.isActionable }
+            if (info.isNotEmpty()) {
+                appendLine()
+                appendLine("WORTH KNOWING (${info.size}) - no action needed, no effect on the score:")
+                info.forEach { s ->
+                    appendLine()
+                    appendLine("[INFO] ${s.finding.ruleId}  ${s.finding.title}")
+                    appendLine("  what:  ${s.finding.detail}")
+                    com.blanktick.core.rules.OwaspAi.label(s.finding.ruleId)?.let { appendLine("  owasp: $it") }
+                }
             }
 
             appendLine()

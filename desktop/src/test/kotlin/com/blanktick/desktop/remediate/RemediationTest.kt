@@ -33,6 +33,19 @@ class RemediationTest {
     }
 
     @Test
+    fun `the catalog size matches what README, site and Store listing promise`() {
+        // Public copy says "N fixes are automatic, M guided" and "for R findings it can make
+        // the change itself". Change those texts when this fails, not this test.
+        val auto = FixCatalog.all.filter { it.mode == FixMode.AUTOMATIC }
+        val guided = FixCatalog.all.filter { it.mode == FixMode.GUIDED }
+        val autoRules = auto.map { it.ruleId }.toSet().size
+        assertEquals(
+            "automatic=50 guided=16 autoRules=40",
+            "automatic=${auto.size} guided=${guided.size} autoRules=$autoRules"
+        )
+    }
+
+    @Test
     fun `fix ids are unique`() {
         val dupes = FixCatalog.all.groupBy { it.id }.filter { it.value.size > 1 }.keys
         assertTrue(dupes.isEmpty(), "duplicate fix ids: $dupes")
@@ -46,6 +59,28 @@ class RemediationTest {
                 assertNotNull(FixScripts.resource("${f.script}.undo.ps1"), "${f.id} promises undo but has no undo script")
             }
         }
+    }
+
+    @Test
+    fun `every value a fix verifies is one its script actually reports`() {
+        for (f in FixCatalog.all) {
+            if (f.verify.isEmpty()) continue
+            val script = FixScripts.resource("${f.script}.apply.ps1")!!
+            for (k in f.verify.keys) {
+                assertTrue(script.contains("After '$k'"), "${f.id} verifies '$k' but its script never reports it")
+            }
+        }
+    }
+
+    @Test
+    fun `a read-back that disagrees is reported as not taken, one that agrees as confirmed`() {
+        val ok = Remediator.verify(smb1Fix, FixResult(FixStatus.APPLIED, "Done: x.", "smb1-off", smb1, after = mapOf("SMB1" to "0")))
+        assertEquals(true, ok.verified)
+        assertTrue(ok.message.startsWith("Confirmed"))
+        val bad = Remediator.verify(smb1Fix, FixResult(FixStatus.APPLIED, "Done: x.", "smb1-off", smb1, after = mapOf("SMB1" to "1")))
+        assertEquals(false, bad.verified)
+        assertTrue(bad.message.contains("did not take"))
+        assertEquals(FixStatus.APPLIED, bad.status, "it still ran, so it stays undoable")
     }
 
     @Test
@@ -99,7 +134,7 @@ class RemediationTest {
             assertTrue(script.contains("\$Target = @{ RuleId = 'DSK-NET-003'; Subject = 'smb1'"))
             FixRunner.Run(listOf("before.SMB1=1", "after.SMB1=0", "result=ok"))
         }
-        val r = Remediator.apply(smb1Fix, smb1, Actor.AI, Settings(allowAiFixes = true), journal, applyRunner)
+        val r = Remediator.apply(smb1Fix, smb1, Actor.AI, Settings(allowAiFixes = true), journal, applyRunner) { _, _, _ -> AiApproval.Answer.APPROVED }
         assertEquals(FixStatus.APPLIED, r.status, r.message)
         assertEquals(listOf(true), ran, "smb1-off needs admin, so it must take the elevated path")
         assertEquals(mapOf("SMB1" to "1"), r.before)
@@ -141,10 +176,92 @@ class RemediationTest {
     }
 
     @Test
+    fun `an AI admin fix waits for the person's approval, and a no runs nothing`() {
+        if (!isWindows) return
+        for (answer in listOf(AiApproval.Answer.DECLINED, AiApproval.Answer.TIMED_OUT, AiApproval.Answer.NO_DISPLAY)) {
+            val journal = tempJournal()
+            val r = Remediator.apply(smb1Fix, smb1, Actor.AI, Settings(allowAiFixes = true), journal, neverRun) { _, _, _ -> answer }
+            assertTrue(r.status == FixStatus.CANCELLED || r.status == FixStatus.REFUSED, "$answer -> ${r.status}")
+            assertFalse(journal.exists(), "$answer must leave no log entry")
+        }
+    }
+
+    @Test
+    fun `the person pressing Fix is never shown the AI approval window`() {
+        if (!isWindows) return
+        var asked = false
+        Remediator.apply(smb1Fix, smb1, Actor.USER, Settings(), tempJournal(), { _, _, _ -> FixRunner.Run(listOf("result=ok")) }) { _, _, _ ->
+            asked = true; AiApproval.Answer.APPROVED
+        }
+        assertFalse(asked)
+    }
+
+    @Test
+    fun `a batch elevates once for all admin fixes and keeps per-user fixes unelevated`() {
+        if (!isWindows) return
+        val admin1 = FixCatalog.byId("uac-secure-desktop")!! to Target("DSK-UAC-001", "secureDesktop", emptyMap(), "")
+        val admin2 = FixCatalog.byId("ps-logging-on")!! to Target("DSK-PS-002", "", emptyMap(), "")
+        val user1 = FixCatalog.byId("lock-on-wake")!! to Target("DSK-LOCK-001", "", emptyMap(), "")
+        val runs = mutableListOf<Boolean>()
+        val journal = tempJournal()
+        val results = Remediator.applyBatch(listOf(admin1, user1, admin2), Settings(), journal) { script, elevated, _ ->
+            runs += elevated
+            val n = Regex("@@fix=").findAll(script).count()
+            FixRunner.Run((0 until n).flatMap { i -> listOf("@@fix=$i", "before.k=$i", "result=ok") })
+        }
+        assertEquals(listOf(false, true), runs, "one unelevated run for per-user fixes, then ONE elevated run")
+        assertEquals(3, results.count { it.status == FixStatus.APPLIED })
+        assertEquals(3, FixJournal.all(journal).size, "each fix gets its own undoable entry")
+    }
+
+    @Test
+    fun `a batch refuses fixes that are not safe to group`() {
+        val smb = FixCatalog.byId("smb1-off")!! // has side effects
+        assertFalse(Remediator.isSafeForBatch(smb))
+        val r = Remediator.applyBatch(listOf(smb to smb1), Settings(), tempJournal(), neverRun)
+        assertEquals(FixStatus.REFUSED, r.single().status)
+    }
+
+    @Test
+    fun `two composed scripts in one PowerShell keep their own targets and outputs`() {
+        if (!isWindows) return
+        val a = FixScripts.compose("After 'subject' \$Target.Subject", Target("R", "first", emptyMap(), ""))
+        val b = FixScripts.compose("After 'subject' \$Target.Subject", Target("R", "second", emptyMap(), ""))
+        val script = "Write-Output '@@fix=0'\r\n& {\r\n$a}\r\nWrite-Output '@@fix=1'\r\n& {\r\n$b}\r\n"
+        val run = FixRunner.runElevated(script, 60, useRunAs = false)
+        val parts = Remediator.splitBatch(run.lines, 2)
+        assertEquals("first", FixScripts.parse(parts[0]).after["subject"])
+        assertEquals("second", FixScripts.parse(parts[1]).after["subject"])
+        assertEquals("ok", FixScripts.parse(parts[1]).result)
+    }
+
+    @Test
+    fun `the fix lock holds against a second process`() {
+        val journal = tempJournal()
+        val probe = File(journal.parentFile, "Probe.java")
+        probe.writeText(
+            """
+            import java.nio.channels.FileChannel; import java.nio.file.*;
+            public class Probe { public static void main(String[] a) throws Exception {
+              try (FileChannel ch = FileChannel.open(Path.of(a[0]), StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
+                System.out.println(ch.tryLock() == null ? "BLOCKED" : "GOT_LOCK");
+              } } }
+            """.trimIndent()
+        )
+        val java = File(System.getProperty("java.home"), "bin/java").absolutePath
+        fun other(): String = ProcessBuilder(java, probe.absolutePath, File(journal.parentFile, "fixes.lock").absolutePath)
+            .redirectErrorStream(true).start().let { p -> p.inputStream.bufferedReader().readText().also { p.waitFor() } }.trim()
+
+        val whileHeld = FixLock.hold(journal) { other() }
+        assertEquals("BLOCKED", whileHeld.lines().last(), "another process must not get the lock while a fix runs")
+        assertEquals("GOT_LOCK", other().lines().last(), "and must get it once the fix is done")
+    }
+
+    @Test
     fun `a declined UAC prompt changes nothing and is not logged`() {
         if (!isWindows) return
         val journal = tempJournal()
-        val r = Remediator.apply(smb1Fix, smb1, Actor.USER, Settings(), journal) { _, _, _ -> FixRunner.Run(emptyList(), cancelled = true) }
+        val r = Remediator.apply(smb1Fix, smb1, Actor.USER, Settings(), journal, runner = { _, _, _ -> FixRunner.Run(emptyList(), cancelled = true) })
         assertEquals(FixStatus.CANCELLED, r.status)
         assertFalse(journal.exists())
     }
@@ -152,9 +269,9 @@ class RemediationTest {
     @Test
     fun `a script error is a failure that carries its message`() {
         if (!isWindows) return
-        val r = Remediator.apply(smb1Fix, smb1, Actor.USER, Settings(), tempJournal()) { _, _, _ ->
+        val r = Remediator.apply(smb1Fix, smb1, Actor.USER, Settings(), tempJournal(), runner = { _, _, _ ->
             FixRunner.Run(listOf("result=error", "error=Access is denied"))
-        }
+        })
         assertEquals(FixStatus.FAILED, r.status)
         assertTrue(r.message.contains("Access is denied"))
     }
@@ -179,6 +296,13 @@ class RemediationTest {
         assertTrue(autorun.needsAdmin(Target("DSK-AUTO-001", "x", mapOf("location" to "HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"), "")))
         val svc = FixCatalog.byId("service-path-quote")!!
         assertFalse(svc.matches(Target("DSK-SVC-001", "a\\..\\b", emptyMap(), "")))
+        val task = FixCatalog.byId("autorun-task-disable")!!
+        assertTrue(task.matches(Target("DSK-AUTO-001", "Updater", mapOf("location" to "Scheduled task \\Vendor\\"), "")))
+        assertFalse(task.matches(Target("DSK-AUTO-001", "X", mapOf("location" to "Scheduled task \\Microsoft\\Windows\\"), "")))
+        val wmi = FixCatalog.byId("autorun-wmi-remove-unsigned")!!
+        assertTrue(wmi.matches(Target("DSK-MAL-002", "evil", mapOf("location" to "WMI subscription"), "")))
+        assertFalse(wmi.matches(Target("DSK-MAL-002", "SCM Event Log Filter", mapOf("location" to "WMI subscription"), "")))
+        assertFalse(FixCatalog.byId("autorun-disable")!!.matches(Target("DSK-AUTO-001", "x", mapOf("location" to "Service"), "")))
         val cert = FixCatalog.byId("root-cert-remove")!!
         assertFalse(cert.matches(Target("DSK-CA-001", "x", mapOf("thumbprint" to "not-a-thumbprint"), "")))
     }

@@ -68,9 +68,10 @@ class ThreatSummaryTest {
             )
             assertEquals(
                 level.notCheckable,
-                level.unobservable + level.wrongPlatform,
-                "${level.category.displayName}: notCheckable is the two skip reasons"
+                level.unobservable,
+                "${level.category.displayName}: not checkable is only what the machine would not answer"
             )
+            assertEquals(level.doesNotApply, level.wrongPlatform)
         }
     }
 
@@ -86,11 +87,16 @@ class ThreatSummaryTest {
         )
         assertEquals(
             report.notApplicable.size,
-            summary.totalNotCheckable,
-            "every skipped rule must be reported as not-checkable somewhere"
+            summary.totalNotCheckable + summary.totalDoesNotApply,
+            "every skipped rule must be reported somewhere, as not checkable or as not applying"
+        )
+        assertEquals(
+            report.skippedWrongPlatform.size,
+            summary.totalDoesNotApply,
+            "rules that do not apply must never be counted as not checkable"
         )
         assertTrue(
-            summary.totalNotCheckable > 0,
+            summary.totalDoesNotApply > 0,
             "the desktop fixture is expected to skip the phone-only rules; if this " +
                 "fails the fixture changed and the screen's premise needs rechecking"
         )
